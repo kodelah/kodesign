@@ -75,3 +75,12 @@ test('creates a missing directory', async () => {
   expect(runInit(dir, quiet)).toBe(0);
   expect(await runCheck(dir, quiet)).toBe(0);
 });
+
+test('the skill names every command and the review grammar', () => {
+  const dir = temp();
+  runInit(dir, quiet);
+  const skill = readFileSync(join(dir, '.claude/skills/kodesign/SKILL.md'), 'utf8');
+  expect(skill.startsWith('---\nname: kodesign\n')).toBe(true);
+  for (const s of ['kodesign check', 'kodesign snap', 'kodesign dev', 'review.md', '  - agent ', '/flow?frame=', 'data-screen-root', '?screen=', '?start=']) expect(skill).toContain(s);
+  expect(skill).not.toContain('—');
+});
