@@ -82,6 +82,13 @@ try {
   await wait('document.querySelector(".world").style.transform.includes("scale(")', 'phone camera did not initialize');
   assert(await evaluate(`(() => { const r = document.querySelector('[data-frame="K-02"]').getBoundingClientRect(); return Math.abs((r.left + r.width/2) - innerWidth/2) < 2; })()`), 'phone deep link is not centered');
   await screenshot('flow-phone');
+  const target = await evaluate(`(() => { const r = document.querySelector('[data-frame="K-02"]').getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; })()`);
+  for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', {type, ...target, button:'left', clickCount:1});
+  await send('Input.dispatchMouseEvent', {type:'mousePressed', ...target, button:'left', clickCount:1});
+  await send('Input.dispatchMouseEvent', {type:'mouseMoved', x:target.x+30,y:target.y+30,button:'left',buttons:1});
+  await send('Input.dispatchMouseEvent', {type:'mouseReleased', x:target.x+30,y:target.y+30,button:'left',clickCount:1});
+  await Bun.sleep(450);
+  assert.equal(await evaluate('document.querySelectorAll("iframe").length'), 0, 'tap followed by drag opened a sheet');
   await evaluate(`(() => { const f = document.querySelector('[data-frame="K-02"]'); f.focus(); f.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter',bubbles:true})); })()`);
   await wait('document.querySelectorAll("iframe").length === 1', 'live sheet did not open');
   assert((await evaluate('document.querySelector("iframe").src')).endsWith('?start=menu'));
@@ -187,6 +194,7 @@ try {
   await wait(`document.querySelector('.world').style.transform !== ${JSON.stringify(beforePan)}`, 'wheel did not pan');
   assert(await evaluate('window.canvasMutations.every(r => r.world && r.attribute === "style")'), 'pan mutated frame nodes');
   await evaluate('window.canvasObserver.disconnect()');
+  await wait('[...document.querySelectorAll(".frame img")].every(i => i.complete && i.naturalWidth > 0)', 'large canvas images did not load');
   await screenshot('flow-200-phone');
   console.log(JSON.stringify({ artifacts, desktopTransform, errors }, null, 2));
   assert.deepEqual(errors, []);
