@@ -1,0 +1,46 @@
+# kodesign
+
+A Figma-style design viewer built for AI agents. Agents write screens as plain HTML and describe flows in one config file. You review them on a canvas, on your phone or laptop, and leave notes the agent reads next session.
+
+## Contents
+
+- [Install](#install)
+- [Commands](#commands)
+- [A project](#a-project)
+- [Review loop](#review-loop)
+
+## Install
+
+Needs [Bun](https://bun.sh) 1.4 or later and an installed Chrome, Chromium, Brave, or Edge for snapshots.
+
+```bash
+bunx kodesign init my-design
+cd my-design
+bunx kodesign dev
+```
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `kodesign init [dir]` | Writes a sample project and the agent skill. Never overwrites |
+| `kodesign check [dir]` | Validates the config |
+| `kodesign snap [dir] [--force]` | Renders every changed frame to an image |
+| `kodesign dev [dir] [--host] [--port <n>]` | Serves the canvas. `--host` opens it to your network and prints a QR code for your phone |
+
+Set `KODESIGN_CHROME` to a browser binary when none is found.
+
+## A project
+
+| Path | Holds |
+|---|---|
+| `kodesign.config.js` | Groups, flows, frames, arrows, components |
+| `screens/<app>/index.html` | Screens, one `<section data-view>` each |
+| `system/*.html` | One component per file, every state |
+| `tokens.css` | Design tokens; the System page draws foundations from them |
+| `review.md` | Your notes and each screen's status |
+| `.claude/skills/kodesign/SKILL.md` | Everything an agent needs to work here |
+
+## Review loop
+
+Tap a screen to run it. Tap Comment, tap a spot, write a note. Tap Approve when it is right. Notes land in `review.md`. The agent implements each open note, ticks it, and replies under it. Replies appear on your screen without a reload. If an approved screen changes, it returns to review by itself.
