@@ -56,3 +56,19 @@ test('snapshot cache symlink cannot expose an external directory', async () => {
   }
   finally { await server.close(); rmSync(root, { recursive: true, force: true }); rmSync(outside, { recursive: true, force: true }); }
 });
+
+test('rejects requests whose Host is a DNS name, the shape of a rebinding attack', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'kd-host-'));
+  mkdirSync(join(root, 'screens'));
+  writeFileSync(join(root, 'screens/index.html'), 'hello');
+  writeFileSync(join(root, 'kodesign.config.js'), `export default {name:'T', groups:[{id:'g',title:'G',flows:[{key:'f',title:'F',app:'screens',frames:[{id:'A',name:'A',view:'a'}]}]}]}`);
+  const server = await startDev(root, { port: 0, watch: false, snapshots: false });
+  try {
+    const port = new URL(server.url).port;
+    const evil = { host: `evil.example:${port}`, origin: `http://evil.example:${port}` };
+    expect((await fetch(server.url + '/api/config', { headers: { host: evil.host } })).status).toBe(403);
+    expect((await fetch(server.url + '/api/review', { method: 'POST', headers: { ...evil, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'note', frame: 'A', text: 'x' }) })).status).toBe(403);
+    expect((await fetch(server.url + '/api/config', { headers: { host: `localhost:${port}` } })).status).toBe(200);
+    expect((await fetch(server.url + '/api/config')).status).toBe(200);
+  } finally { await server.close(); rmSync(root, { recursive: true, force: true }); }
+});

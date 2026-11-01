@@ -107,6 +107,8 @@ try {
   assert.equal(review.screens[0].notes[0].text, noteText);
   await clickButton('Approve');
   await wait(`fetch('/api/review').then(r=>r.json()).then(r=>r.screens[0].status === 'approved')`, 'approval did not persist');
+  await wait(`[...document.querySelectorAll('.sheet-actions button')].some(b => b.textContent === 'Approved' && b.disabled)`, 'sheet did not show approval');
+  assert(await evaluate(`document.querySelector('.sheet-header .status')?.textContent === 'approved'`), 'sheet has no status badge');
   const reviewFile = join(root, 'review.md');
   writeFileSync(reviewFile, readFileSync(reviewFile, 'utf8').replace('- [ ] 1', '- [x] 1').replace(noteText, noteText + '\n  - agent 2026-11-02 · Updated from a new session.'));
   await wait(`document.querySelector('.sheet-notes').textContent.includes('Updated from a new session.')`, 'agent reply not updated over websocket');

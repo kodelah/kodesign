@@ -102,3 +102,20 @@ test('browser disconnection fails captures while the HTTP server stays alive', a
     expect((await fetch(server.url + '/api/review')).status).toBe(200);
   } finally { control?.close(); await server.close(); await hanging.stop(true); rmSync(root, { recursive: true, force: true }); }
 }, 15000);
+
+test('a pass over fresh snapshots hashes each flow once, not once per frame', async () => {
+  const { mock } = await import('bun:test');
+  const real = await import('../snap/hash');
+  let calls = 0;
+  const frameHash = real.frameHash;
+  mock.module('../snap/hash', () => ({ frameHash: (...a: Parameters<typeof frameHash>) => { calls++; return frameHash(...a); } }));
+  const root = mkdtempSync(join(tmpdir(), 'kd-dev-hash-')); cpSync('test/fixtures/kopitiam', root, { recursive: true });
+  const server = await startDev(root, { port: 0, watch: false });
+  try {
+    await server.idle();
+    calls = 0;
+    await server.refresh(); await server.idle();
+    // 3 flows: one update after validation and one after the pass, plus the per-target hashes in targets()
+    expect(calls).toBeLessThanOrEqual(3 * 2 + 12);
+  } finally { await server.close(); rmSync(root, { recursive: true, force: true }); mock.restore(); }
+}, 30000);

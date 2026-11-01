@@ -1,9 +1,9 @@
 import type { ViewerData, ViewerEvent, ReviewMutation } from '../server/types';
 import type { Review } from '../review/types';
 
-async function json<T>(url: string, init?: RequestInit): Promise<T> {
+export async function json<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
-  if (!response.ok) throw new Error(`${response.status}: ${await response.text()}`);
+  if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? `${response.status} ${response.statusText}`);
   return response.json();
 }
 export const getViewer = () => json<ViewerData>('/api/config');

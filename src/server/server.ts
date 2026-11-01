@@ -44,6 +44,8 @@ export async function startDev(root: string, opts: DevOptions = {}): Promise<Dev
     websocket: { open(ws) { clients.add(ws); }, close(ws) { clients.delete(ws); }, message() {} },
     async fetch(req, server) {
       const url = new URL(req.url); const path = url.pathname;
+      // a DNS name in Host means a rebinding page; the viewer is only reached by localhost or an IP
+      if (url.hostname !== 'localhost' && !/^[\d.]+$|^\[/.test(url.hostname)) return fail('host not allowed', 403);
       try {
         if (path === '/favicon.ico') return new Response(null, { status: 204 });
         if (path === '/ws') {
@@ -100,13 +102,10 @@ export async function startDev(root: string, opts: DevOptions = {}): Promise<Dev
     if (!cdp || stopped) return;
     const list = targets(data.config, root, (app, view) => `${url}/project/${app.split('/').map(encodeURIComponent).join('/')}/index.html?screen=${encodeURIComponent(view)}`);
     await snapTargets(cdp, root, list, { onResult(result) {
-      if (stopped) return;
-      try {
-        update();
-        const frame = data.layout.frames.find(f => f.flow === result.flow && f.view === result.view)?.id;
-        if (result.status !== 'skipped') broadcast({ type: 'snap', frame });
-      } catch (e) { error(e); }
+      if (stopped || result.status === 'skipped') return;
+      broadcast({ type: 'snap', frame: data.layout.frames.find(f => f.flow === result.flow && f.view === result.view)?.id });
     } });
+    if (!stopped) update();
   }
   function refresh(): Promise<void> {
     if (stopped) return Promise.resolve();
