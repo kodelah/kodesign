@@ -2,7 +2,16 @@
   "name": "kodesign",
   "version": "0.0.0",
   "type": "module",
-  "bin": { "kodesign": "bin/kodesign.ts" },
-  "scripts": { "test": "bun test" },
-  "devDependencies": { "@types/bun": "latest" }
+  "bin": {
+    "kodesign": "bin/kodesign.ts"
+  },
+  "scripts": {
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "dependencies": {
+    "preact": "^11.1.1"
+  }
 }
