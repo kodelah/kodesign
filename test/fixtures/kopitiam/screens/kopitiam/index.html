@@ -1,1 +1,26 @@
 <!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="../../tokens.css">
+<style>body { margin: 0; } .scr { min-height: 100vh; box-sizing: border-box; padding: 24px; } .scr[hidden] { display: none; }</style></head><body>
+<section class="scr" data-view="splash" data-screen-root style="background: hsl(0 60% 80%)"><h1>splash</h1><button data-go="menu">Next</button></section>
+<section class="scr" data-view="menu" data-screen-root style="background: hsl(30 60% 80%)"><h1>menu</h1><button data-go="cart">Next</button></section>
+<section class="scr" data-view="cart" data-screen-root style="background: hsl(60 60% 80%)"><h1>cart</h1><button data-go="pay">Next</button></section>
+<section class="scr" data-view="pay" data-screen-root style="background: hsl(90 60% 80%)"><h1>pay</h1><button data-go="done">Next</button></section>
+<section class="scr" data-view="done" data-screen-root style="background: hsl(120 60% 80%)"><h1>done</h1><button data-go="login">Next</button></section>
+<section class="scr" data-view="login" data-screen-root style="background: hsl(150 60% 80%)"><h1>login</h1><button data-go="stamps">Next</button></section>
+<section class="scr" data-view="stamps" data-screen-root style="background: hsl(180 60% 80%)"><h1>stamps</h1><button data-go="reward">Next</button></section>
+<section class="scr" data-view="reward" data-screen-root style="background: hsl(210 60% 80%)"><h1>reward</h1><button data-go="redeemed">Next</button></section>
+<section class="scr" data-view="redeemed" data-screen-root style="background: hsl(240 60% 80%)"><h1>redeemed</h1><button data-go="orders">Next</button></section>
+<section class="scr" data-view="orders" data-screen-root style="background: hsl(270 60% 80%)"><h1>orders</h1><button data-go="brew">Next</button></section>
+<section class="scr" data-view="brew" data-screen-root style="background: hsl(300 60% 80%)"><h1>brew</h1><button data-go="handoff">Next</button></section>
+<section class="scr" data-view="handoff" data-screen-root style="background: hsl(330 60% 80%)"><h1>handoff</h1><button data-go="splash">Next</button></section>
+<script>
+const q = new URLSearchParams(location.search);
+const views = [...document.querySelectorAll('.scr')];
+const show = v => views.forEach(s => { s.hidden = s.dataset.view !== v; });
+const want = q.get('screen') || q.get('start');
+show(views.some(s => s.dataset.view === want) ? want : views[0].dataset.view);
+if (!q.get('screen')) document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]');
+  if (go) show(go.dataset.go);
+});
+</script></body></html>
