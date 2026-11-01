@@ -34,3 +34,29 @@ test('headless shell is found after full chromium', () => {
 test('nothing found gives undefined', () => {
   expect(findChromium({ PATH: '' }, home())).toBeUndefined();
 });
+
+import { chmodSync } from 'node:fs';
+import { launchChromium } from './chromium';
+
+test('launch resolves a devtools url and close kills it', async () => {
+  const b = await launchChromium(findChromium()!);
+  expect(b.wsUrl.startsWith('ws://')).toBe(true);
+  await b.close();
+  await b.close();
+});
+
+test('a binary that aborts rejects with its first stderr line', async () => {
+  const h = home();
+  const fake = join(h, 'fake.sh');
+  writeFileSync(fake, '#!/bin/sh\necho "No usable sandbox" >&2\nexit 134\n');
+  chmodSync(fake, 0o755);
+  await expect(launchChromium(fake)).rejects.toThrow(/chromium exited: No usable sandbox/);
+});
+
+test('a binary that never prints rejects on timeout', async () => {
+  const h = home();
+  const fake = join(h, 'fake.sh');
+  writeFileSync(fake, '#!/bin/sh\nsleep 30\n');
+  chmodSync(fake, 0o755);
+  await expect(launchChromium(fake, 300)).rejects.toThrow(/did not start/);
+});
