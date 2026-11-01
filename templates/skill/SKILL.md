@@ -40,13 +40,28 @@ Every screen app's `index.html` honours these URLs.
 
 Rules:
 
-1. Each view is one `<section class="scr" data-view="<view>" data-screen-root>`.
-2. Navigation uses `data-go="<view>"` on a button or link.
-3. Link `../../tokens.css` and `../../styles.css`. Use no CDN, no external fonts, no network calls.
-4. The page must finish loading with no console errors and no missing files. A console error fails the snapshot.
-5. Fonts load before capture. Keep them local and referenced from CSS.
+1. Each view is one `<section class="scr" data-view="<view>" data-screen-root>`. Every frame `view` in the config needs a matching section.
+2. Keep `.scr[hidden] { display: none; }` in `styles.css`. Without it, a `display` rule on `.scr` shows every view at once.
+3. Navigation uses `data-go="<view>"` on a button or link.
+4. Link `../../tokens.css` and `../../styles.css`. Use no CDN, no external fonts, no network calls.
+5. The page must finish loading with no console errors and no missing files. A console error fails the snapshot.
+6. Fonts load before capture. Keep them local and referenced from CSS.
 
-`screens/sample/index.html` is the reference: copy its script for every new app.
+End every screen app with this script:
+
+```html
+<script>
+  const q = new URLSearchParams(location.search);
+  const views = [...document.querySelectorAll('.scr')];
+  const show = v => views.forEach(s => { s.hidden = s.dataset.view !== v; });
+  const want = q.get('screen') || q.get('start');
+  show(views.some(s => s.dataset.view === want) ? want : views[0].dataset.view);
+  if (!q.get('screen')) document.addEventListener('click', e => {
+    const go = e.target.closest('[data-go]');
+    if (go) show(go.dataset.go);
+  });
+</script>
+```
 
 ## Config
 
@@ -73,7 +88,8 @@ export default {
 | Field | Rule |
 |---|---|
 | `frames[]` | Left to right in order. `row: 1` starts a branch row below. `col` overrides the column. |
-| `frames[].id` | Unique across the project, such as `S-01`. The reviewer refers to screens by it. |
+| `flows[].key` | Unique. Letters, digits, `-` and `_` only. |
+| `frames[].id` | Unique across the project, no spaces, such as `S-01`. The reviewer refers to screens by it. |
 | `frames[].view` | Unique in the flow. Letters, digits, `-` and `_` only. One frame is one view. A carousel slide is its own view. |
 | `frames[].note` | A caption for the reviewer, such as a test code. Not a review note. |
 | `edges[]` | `from` and `to` are views in the same flow. `alt: true` draws a dashed alternate path. Sides are `left`, `right`, `top`, `bottom`. |
@@ -128,3 +144,5 @@ At the start of every session:
 | `kodesign dev` | Serves the canvas at `http://127.0.0.1:4321` | Leave it to the reviewer |
 
 A failed snapshot prints the first console error. Fix the screen, not the check.
+
+If `snap` prints `no chromium found`, do not retry. Tell the reviewer to install Chrome or set `KODESIGN_CHROME` to a browser binary.

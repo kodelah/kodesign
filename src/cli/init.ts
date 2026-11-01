@@ -5,13 +5,14 @@ import { fileURLToPath } from 'node:url';
 const TEMPLATES = resolve(dirname(fileURLToPath(import.meta.url)), '../../templates');
 // npm strips files named .gitignore from packages, so the template is stored without the dot
 const FILES: [string, string][] = [
-  ['kodesign.config.js', 'kodesign.config.js'],
   ['tokens.css', 'tokens.css'],
   ['styles.css', 'styles.css'],
   ['screens/sample/index.html', 'screens/sample/index.html'],
   ['system/button.html', 'system/button.html'],
   ['review.md', 'review.md'],
   ['skill/SKILL.md', '.claude/skills/kodesign/SKILL.md'],
+  // last, so a crash part way leaves no config and a re-run is allowed
+  ['kodesign.config.js', 'kodesign.config.js'],
 ];
 export const POINTER = 'Design project: read .claude/skills/kodesign/SKILL.md before changing screens, components, or review.md.';
 

@@ -32,6 +32,8 @@ test('the new project snaps with no failures', async () => {
   const lines: string[] = [];
   expect(await runSnap(dir, l => lines.push(l))).toBe(0);
   expect(lines.at(-1)).toBe('snapped 2, skipped 0, failed 0');
+  const snap = (v: string) => readFileSync(join(dir, '.kodesign/snaps/sample', `${v}.webp`));
+  expect(snap('welcome').equals(snap('home'))).toBe(false);
 }, 30000);
 
 test('refuses a second run and changes nothing', () => {
@@ -81,6 +83,12 @@ test('the skill names every command and the review grammar', () => {
   runInit(dir, quiet);
   const skill = readFileSync(join(dir, '.claude/skills/kodesign/SKILL.md'), 'utf8');
   expect(skill.startsWith('---\nname: kodesign\n')).toBe(true);
-  for (const s of ['kodesign check', 'kodesign snap', 'kodesign dev', 'review.md', '  - agent ', '/flow?frame=', 'data-screen-root', '?screen=', '?start=']) expect(skill).toContain(s);
+  for (const s of ['.scr[hidden]', 'KODESIGN_CHROME', 'kodesign check', 'kodesign snap', 'kodesign dev', 'review.md', '  - agent ', '/flow?frame=', 'data-screen-root', '?screen=', '?start=']) expect(skill).toContain(s);
   expect(skill).not.toContain('—');
+});
+
+test('a flag is not taken for a directory', () => {
+  const r = Bun.spawnSync(['bun', 'bin/kodesign.ts', 'init', '--x'], { cwd: process.cwd() });
+  expect(r.exitCode).toBe(2);
+  expect(require('node:fs').existsSync('--x')).toBe(false);
 });

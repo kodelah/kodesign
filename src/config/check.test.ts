@@ -117,3 +117,9 @@ test('unsafe view and flow names are reported', () => {
   const c = base(); c.groups[0].flows[0].key = 'x/y';
   expect(checkConfig(c, DIR).some(p => p.path === 'groups[0].flows[0]' && p.message.includes('key'))).toBe(true);
 });
+
+test('a frame id with a space is reported', () => {
+  const c = base();
+  c.groups[0].flows[0].frames[0].id = 'K 01';
+  expect(checkConfig(c, DIR).map(p => p.path)).toEqual(['groups[0].flows[0].frames[0]']);
+});

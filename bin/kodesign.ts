@@ -14,7 +14,7 @@ if (cmd === '--help' || cmd === '-h' || cmd === 'help') {
   console.log(USAGE);
   process.exit(0);
 }
-if (cmd === 'init' && args.length <= 1) {
+if (cmd === 'init' && args.length <= 1 && !args[0]?.startsWith('-')) {
   process.exit(runInit(args[0] ?? process.cwd(), l => console.log(l)));
 }
 if (cmd === 'check' && args.length <= 1) {

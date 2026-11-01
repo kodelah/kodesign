@@ -38,6 +38,7 @@ export function checkConfig(config: Config, dir: string): Problem[] {
     flow.frames.forEach((f, i) => {
       const p = `${fp}.frames[${i}]`;
       for (const field of ['id', 'name', 'view'] as const) if (typeof f[field] !== 'string') add(p, `frame is missing '${field}'`);
+      if (typeof f.id === 'string' && /\s/.test(f.id)) add(p, 'frame id must not contain spaces');
       if (typeof f.view === 'string' && !/^[A-Za-z0-9_-]+$/.test(f.view)) add(p, 'frame view must contain only letters, digits, underscores or hyphens');
       if (frameIds.has(f.id)) add(p, `duplicate frame id '${f.id}'`);
       frameIds.add(f.id);
