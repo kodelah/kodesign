@@ -1,0 +1,76 @@
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 800;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("../fonts/bricolage-grotesque-800-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --color-bg: #F3F0FF;
+  --color-surface: #FFFFFF;
+  --color-border: #E4DEFA;
+  --color-text: #1B1A22;
+  --color-muted: #6E6A80;
+  --color-accent: #8B7CF6;
+  --color-accent-soft: #DCD5FD;
+  --color-accent-strong: #6A58E0;
+  --color-mint: #D9F5E3;
+  --color-mint-tag: #C9F0D6;
+  --color-mint-text: #145C36;
+  --color-good: #1E9E5A;
+  --color-danger: #C62828;
+  --color-danger-soft: #FDECEC;
+  --color-on-dark: #FFFFFF;
+  --color-shop-shopee: #EE4D2D;
+  --color-shop-tiktok: #111111;
+  --color-shop-lazada: #1A1A8F;
+  --color-shop-whatsapp: #25D366;
+  --color-shop-telegram: #2AABEE;
+  --color-buy-shopee: #C93A1E;
+  --color-buy-tiktok: #111111;
+  --color-buy-lazada: #1A1A8F;
+  --color-buy-whatsapp: #128040;
+
+  --font-display: "Bricolage Grotesque", "Nunito", system-ui, sans-serif;
+  --font-body: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --weight-regular: 400;
+  --weight-semibold: 600;
+  --weight-extrabold: 800;
+
+  --text-display: 72px;
+  --leading-display: 1;
+  --tracking-display: -0.035em;
+  --text-h1: 30px;
+  --leading-h1: 1.1;
+  --tracking-h1: -0.015em;
+  --text-h2: 24px;
+  --leading-h2: 1.15;
+  --tracking-h2: -0.01em;
+  --text-number: 28px;
+  --text-strong: 16px;
+  --text-body: 14px;
+  --leading-body: 1.45;
+  --text-label: 13px;
+  --text-small: 12px;
+
+  --radius-card: 24px;
+  --radius-row: 20px;
+  --radius-image: 16px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+
+  --shadow-float: 0 24px 48px rgba(13, 8, 38, 0.18);
+  --focus-ring: 0 0 0 3px var(--color-surface), 0 0 0 5px var(--color-accent-strong);
+}
