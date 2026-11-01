@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sample</title>
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+<section class="scr" data-view="welcome" data-screen-root>
+  <h1>Welcome</h1>
+  <p>Each screen is one section. The canvas shows it with ?screen=welcome.</p>
+  <button class="btn btn--primary" data-go="home">Get started</button>
+</section>
+<section class="scr" data-view="home" data-screen-root>
+  <h1>Home</h1>
+  <p>Tap a frame on the canvas to run the prototype from here.</p>
+  <button class="btn" data-go="welcome">Back</button>
+</section>
+<script>
+  const q = new URLSearchParams(location.search);
+  const views = [...document.querySelectorAll('.scr')];
+  const show = v => views.forEach(s => { s.hidden = s.dataset.view !== v; });
+  const want = q.get('screen') || q.get('start');
+  show(views.some(s => s.dataset.view === want) ? want : views[0].dataset.view);
+  if (!q.get('screen')) document.addEventListener('click', e => {
+    const go = e.target.closest('[data-go]');
+    if (go) show(go.dataset.go);
+  });
+</script>
+</body>
+</html>

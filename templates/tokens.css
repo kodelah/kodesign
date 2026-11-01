@@ -1,0 +1,22 @@
+:root {
+  --color-bg: #FAFAF9;
+  --color-surface: #FFFFFF;
+  --color-text: #1C1917;
+  --color-accent: #2563EB;
+
+  --font-display: ui-serif, Georgia, serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --text-display: 32px;
+  --text-title: 20px;
+  --text-body: 15px;
+  --text-small: 13px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+
+  --radius-control: 10px;
+  --radius-card: 16px;
+}

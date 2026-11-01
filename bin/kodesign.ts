@@ -1,9 +1,13 @@
 #!/usr/bin/env bun
 import { runCheck } from '../src/cli/check';
+import { runInit } from '../src/cli/init';
 import { runSnap } from '../src/cli/snap';
 import { parseDevArgs, runDev } from '../src/cli/dev';
 
 const [cmd, ...args] = Bun.argv.slice(2);
+if (cmd === 'init' && args.length <= 1) {
+  process.exit(runInit(args[0] ?? process.cwd(), l => console.log(l)));
+}
 if (cmd === 'check' && args.length <= 1) {
   process.exit(await runCheck(args[0] ?? process.cwd(), l => console.log(l)));
 }
