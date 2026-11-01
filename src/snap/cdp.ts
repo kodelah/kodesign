@@ -3,6 +3,7 @@ export class Cdp {
   private pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
   private listeners = new Map<string, Set<(params: any, sessionId?: string) => void>>();
   private closed = false;
+  private closeListeners = new Set<() => void>();
   private constructor(private socket: WebSocket) {
     socket.addEventListener('message', e => {
       const msg = JSON.parse(String(e.data));
@@ -37,8 +38,16 @@ export class Cdp {
     set.add(fn);
     return () => { set.delete(fn); if (!set.size) this.listeners.delete(event); };
   }
+  onClose(fn: () => void): () => void {
+    if (this.closed) { fn(); return () => {}; }
+    this.closeListeners.add(fn);
+    return () => { this.closeListeners.delete(fn); };
+  }
   private rejectPending() {
+    if (this.closed) return;
     this.closed = true;
+    for (const fn of this.closeListeners) fn();
+    this.closeListeners.clear();
     for (const p of this.pending.values()) p.reject(new Error('cdp closed'));
     this.pending.clear();
   }

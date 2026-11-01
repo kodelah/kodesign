@@ -43,3 +43,43 @@ test('a page that never loads times out and closes its tab', async () => {
     expect(targetInfos.filter(t => t.type === 'page' && t.url === server.url.href)).toEqual([]);
   } finally { await server.stop(true); }
 });
+
+function stubCdp(attachDelay = 0, stallCleanup = false) {
+  const listeners = new Map<string, Set<Function>>();
+  let navigated!: () => void;
+  const navigation = new Promise<void>(r => { navigated = r; });
+  const stub = {
+    on(event: string, fn: Function) {
+      const set = listeners.get(event) ?? new Set(); listeners.set(event, set); set.add(fn);
+      return () => { set.delete(fn); };
+    },
+    async send(method: string) {
+      if (method === 'Target.createTarget') return { targetId: 't' };
+      if (method === 'Target.attachToTarget') { await Bun.sleep(attachDelay); return { sessionId: 's' }; }
+      if (method === 'Target.closeTarget' && stallCleanup) return new Promise(() => {});
+      if (method === 'Target.getTargets') return { targetInfos: [] };
+      if (method === 'Page.navigate') navigated();
+      return {};
+    },
+    onClose(fn: Function) { return stub.on('closed', fn); },
+  };
+  return { cdp: stub as unknown as Cdp, navigation, listeners };
+}
+test('stalled cleanup is bounded after capture timeout', async () => {
+  const stub = stubCdp(0, true);
+  const result = capture(stub.cdp, { ...opts('about:blank'), timeoutMs: 30 }).catch(e => e.message);
+  expect(await Promise.race([result, Bun.sleep(1400).then(() => 'hung')])).toMatch(/timeout after 30/);
+});
+test('late attachment does not install listeners after timeout', async () => {
+  const stub = stubCdp(80);
+  await expect(capture(stub.cdp, { ...opts('about:blank'), timeoutMs: 20 })).rejects.toThrow(/timeout/);
+  await Bun.sleep(100);
+  expect([...stub.listeners.values()].reduce((n, s) => n + s.size, 0)).toBe(0);
+});
+test('socket closure interrupts the page load wait', async () => {
+  const stub = stubCdp();
+  const result = capture(stub.cdp, { ...opts('about:blank'), timeoutMs: 500 }).catch(e => e.message);
+  await stub.navigation;
+  for (const fn of stub.listeners.get('closed') ?? []) fn();
+  expect(await result).toMatch(/cdp closed/);
+});

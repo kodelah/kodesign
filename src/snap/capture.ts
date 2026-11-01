@@ -17,11 +17,32 @@ export async function capture(cdp: Cdp, opts: CaptureOpts): Promise<Captured> {
     if (stopped) throw new CaptureError('capture stopped');
     return cdp.send<T>(method, params, sessionId);
   };
+  let rejectClosed!: (e: Error) => void;
+  const closed = new Promise<never>((_, reject) => { rejectClosed = reject; });
+  off.push(cdp.onClose(() => rejectClosed(new Error('cdp closed'))));
+  const cleanup = async () => {
+    if (!targetId) return;
+    let cleanupTimer: ReturnType<typeof setTimeout>;
+    let expired = false;
+    try {
+      await Promise.race([(async () => {
+        await cdp.send('Target.closeTarget', { targetId });
+        // Chrome acknowledges close before removing the target from its list.
+        while (!expired) {
+          const { targetInfos } = await cdp.send<{ targetInfos: { targetId: string }[] }>('Target.getTargets');
+          if (!targetInfos.some(t => t.targetId === targetId)) return;
+          await Bun.sleep(10);
+        }
+      })(), new Promise<void>(resolve => { cleanupTimer = setTimeout(() => { expired = true; resolve(); }, 1000); })]);
+    } catch { /* Browser shutdown handles cleanup after a connection failure. */ }
+    finally { expired = true; clearTimeout(cleanupTimer!); }
+  };
   const work = async (): Promise<Captured> => {
     const target = await cdp.send<{ targetId: string }>('Target.createTarget', { url: 'about:blank' });
     targetId = target.targetId;
-    if (stopped) { await cdp.send('Target.closeTarget', { targetId }); throw new CaptureError('capture stopped'); }
+    if (stopped) { await cleanup(); throw new CaptureError('capture stopped'); }
     ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }));
+    if (stopped) throw new CaptureError('capture stopped');
     const on = (event: string, fn: (p: any) => void) => off.push(cdp.on(event, (p, s) => { if (s === sessionId) fn(p); }));
     on('Page.loadEventFired', loaded);
     on('Runtime.exceptionThrown', p => errors.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text));
@@ -48,7 +69,7 @@ export async function capture(cdp: Cdp, opts: CaptureOpts): Promise<Captured> {
     return { full, thumb };
   };
   try {
-    return await Promise.race([work(), new Promise<never>((_, reject) => {
+    return await Promise.race([work(), closed, new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new CaptureError(`timeout after ${timeoutMs} ms`)), timeoutMs);
     })]);
   } finally {
@@ -56,17 +77,6 @@ export async function capture(cdp: Cdp, opts: CaptureOpts): Promise<Captured> {
     clearTimeout(timer!);
     for (const unsubscribe of off) unsubscribe();
     loaded();
-    if (targetId) {
-      try {
-        await cdp.send('Target.closeTarget', { targetId });
-        // Chrome acknowledges close before removing the target from its list.
-        const deadline = Date.now() + 1000;
-        while (Date.now() < deadline) {
-          const { targetInfos } = await cdp.send<{ targetInfos: { targetId: string }[] }>('Target.getTargets');
-          if (!targetInfos.some(t => t.targetId === targetId)) break;
-          await Bun.sleep(10);
-        }
-      } catch { /* A closed connection leaves cleanup to browser shutdown. */ }
-    }
+    await cleanup();
   }
 }
