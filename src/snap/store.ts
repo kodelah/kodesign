@@ -37,12 +37,14 @@ async function frameLock(base: string): Promise<() => void> {
     }
   }
 }
-export async function snapTargets(cdp: Cdp, root: string, list: SnapTarget[], opts: { force?: boolean; concurrency?: number; onResult?: (r: SnapResult) => void } = {}): Promise<SnapResult[]> {
+export async function snapTargets(cdp: Cdp, root: string, list: SnapTarget[], opts: { force?: boolean; concurrency?: number; timeoutMs?: number; onResult?: (r: SnapResult) => void } = {}): Promise<SnapResult[]> {
   const results: SnapResult[] = new Array(list.length);
-  let next = 0;
+  const queue = list.map((_, i) => i);
+  const timedOut: number[] = [];
+  let retrying = false;
   const worker = async () => {
-    while (next < list.length) {
-      const i = next++;
+    while (queue.length) {
+      const i = queue.shift()!;
       const t = list[i];
       const dir = join(snapDir(root), t.flow);
       const base = join(dir, t.view);
@@ -54,7 +56,7 @@ export async function snapTargets(cdp: Cdp, root: string, list: SnapTarget[], op
         if (!opts.force && existsSync(base + '.hash') && readFileSync(base + '.hash', 'utf8') === t.hash && existsSync(base + '.webp') && existsSync(base + '.thumb.webp')) {
           result = { flow: t.flow, view: t.view, status: 'skipped' };
         } else {
-          const image = await capture(cdp, { url: t.url, w: t.w, h: t.h });
+          const image = await capture(cdp, { url: t.url, w: t.w, h: t.h, timeoutMs: opts.timeoutMs });
           rmSync(base + '.hash', { force: true });
           atomic(base + '.webp', image.full);
           atomic(base + '.thumb.webp', image.thumb);
@@ -72,10 +74,14 @@ export async function snapTargets(cdp: Cdp, root: string, list: SnapTarget[], op
       }
       finally { unlock?.(); }
       results[i] = result;
+      // a timeout on the first pass is usually load from the other tabs, so it gets one quiet retry before being reported
+      if (!retrying && result.status === 'failed' && result.error?.startsWith('timeout after')) { timedOut.push(i); continue; }
       opts.onResult?.(result);
     }
   };
   const concurrency = Math.max(1, Math.min(4, Math.floor(opts.concurrency || 4)));
   await Promise.all(Array.from({ length: Math.min(concurrency, list.length) }, worker));
+  retrying = true; queue.push(...timedOut);
+  await worker();
   return results;
 }

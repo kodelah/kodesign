@@ -90,3 +90,16 @@ test('overlapping processes publish matching images and hash', async () => {
   expect(webpSize(readFileSync(base + '.thumb.webp'))).toEqual({ w: final.w / 2, h: final.h / 2 });
   expect(existsSync(base + '.lock')).toBe(false);
 }, 30000);
+
+test('a frame that times out under load is retried once and reported once', async () => {
+  let hits = 0;
+  const server = Bun.serve({ port: 0, fetch: req => new URL(req.url).pathname !== '/' ? new Response(null, { status: 204 }) : ++hits === 1 ? new Promise<Response>(() => {}) : new Response('<!doctype html><p>ok</p>', { headers: { 'content-type': 'text/html' } }) });
+  const root = mkdtempSync(join(tmpdir(), 'kd-retry-')); roots.push(root);
+  const reported: string[] = [];
+  try {
+    const [r] = await snapTargets(cdp, root, [{ flow: 'f', view: 'v', url: `http://127.0.0.1:${server.port}/`, w: 100, h: 100, hash: 'abc' }], { timeoutMs: 500, onResult: x => reported.push(x.status) });
+    expect(r.status).toBe('snapped');
+    expect(reported).toEqual(['snapped']);
+    expect(hits).toBe(2);
+  } finally { server.stop(true); }
+}, 15000);
