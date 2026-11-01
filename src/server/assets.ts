@@ -13,7 +13,9 @@ async function build(): Promise<Map<string, Blob>> {
     files.set('/', new Blob(['<!doctype html><title>kodesign</title><p>Viewer assets are not built yet.</p>'], { type: 'text/html' }));
     return files;
   }
-  const result = await Bun.build({ entrypoints: [resolve(web, 'main.tsx')], target: 'browser', minify: true, naming: 'main.[ext]' });
+  const result = await Bun.build({ entrypoints: [resolve(web, 'main.tsx')], target: 'browser', minify: true, naming: 'main.[ext]',
+    // set here, not in tsconfig.json, because the npm package ships without one
+    jsx: { runtime: 'automatic', importSource: 'preact' } });
   if (!result.success) throw new Error(result.logs.map(l => l.message).join('\n'));
   for (const output of result.outputs) files.set('/assets/' + basename(output.path), output);
   for (const name of ['style.css', 'system.css']) files.set('/assets/' + name, new Blob([readFileSync(resolve(web, name))], { type: 'text/css' }));
