@@ -13,7 +13,7 @@ import { watchProject } from './watch';
 import { viewerAssets } from './assets';
 import type { ViewerData, ViewerEvent } from './types';
 
-export interface DevOptions { port?: number; hostname?: string; chromium?: string; watch?: boolean; snapshots?: boolean; out?: (line: string) => void }
+export interface DevOptions { port?: number; hostname?: string; allowedHosts?: string[]; chromium?: string; watch?: boolean; snapshots?: boolean; out?: (line: string) => void }
 export interface DevServer { url: string; refresh(): Promise<void>; idle(): Promise<void>; close(): Promise<void> }
 export async function startDev(root: string, opts: DevOptions = {}): Promise<DevServer> {
   root = resolve(root);
@@ -37,6 +37,10 @@ export async function startDev(root: string, opts: DevOptions = {}): Promise<Dev
     if (invalidateApprovals(root, data)) broadcast({ type: 'review' });
   };
   update();
+  const allowed = new Set(opts.allowedHosts ?? []);
+  const hostAllowed = (h: string) => h === 'localhost' || /^[\d.]+$|^\[/.test(h) || allowed.has(h);
+  // compared by host, not scheme, because a proxy in front terminates https
+  const originAllowed = (origin: string | null, url: URL) => { if (!origin) return true; try { const o = new URL(origin); return o.host === url.host || allowed.has(o.hostname); } catch { return false; } };
   const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
   const fail = (message: string, status = 400) => json({ error: message }, status);
   const server = Bun.serve<undefined>({
@@ -44,12 +48,12 @@ export async function startDev(root: string, opts: DevOptions = {}): Promise<Dev
     websocket: { open(ws) { clients.add(ws); }, close(ws) { clients.delete(ws); }, message() {} },
     async fetch(req, server) {
       const url = new URL(req.url); const path = url.pathname;
-      // a DNS name in Host means a rebinding page; the viewer is only reached by localhost or an IP
-      if (url.hostname !== 'localhost' && !/^[\d.]+$|^\[/.test(url.hostname)) return fail('host not allowed', 403);
+      // a DNS name in Host means a rebinding page unless the owner named it, for a proxy such as tailscale serve
+      if (!hostAllowed(url.hostname)) return fail('host not allowed', 403);
       try {
         if (path === '/favicon.ico') return new Response(null, { status: 204 });
         if (path === '/ws') {
-          if (req.headers.get('origin') && req.headers.get('origin') !== url.origin) return fail('foreign origin', 403);
+          if (!originAllowed(req.headers.get('origin'), url)) return fail('foreign origin', 403);
           if (server.upgrade(req, { data: undefined })) return;
           return fail('websocket upgrade required');
         }
@@ -57,8 +61,7 @@ export async function startDev(root: string, opts: DevOptions = {}): Promise<Dev
         if (path === '/api/review') {
           if (req.method === 'GET') return json(parseReview(readReview(root)));
           if (req.method !== 'POST' && req.method !== 'PATCH') return fail('invalid method');
-          const origin = req.headers.get('origin');
-          if (origin && origin !== url.origin) return fail('foreign origin', 403);
+          if (!originAllowed(req.headers.get('origin'), url)) return fail('foreign origin', 403);
           if (!req.headers.get('content-type')?.startsWith('application/json')) return fail('JSON content type required');
           let body: unknown;
           try { body = await req.json(); } catch { return fail('invalid JSON'); }

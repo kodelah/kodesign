@@ -4,7 +4,7 @@ import { runInit } from '../src/cli/init';
 import { runSnap } from '../src/cli/snap';
 import { parseDevArgs, runDev } from '../src/cli/dev';
 
-const USAGE = 'usage: kodesign init [dir] | check [dir] | snap [dir] [--force] | dev [dir] [--host] [--port <n>]';
+const USAGE = 'usage: kodesign init [dir] | check [dir] | snap [dir] [--force] | dev [dir] [--host] [--port <n>] [--allow-host <name>]';
 const [cmd, ...args] = Bun.argv.slice(2);
 if (cmd === '--version' || cmd === '-v') {
   console.log((await import('../package.json')).version);

@@ -26,7 +26,7 @@ bunx kodesign dev
 | `kodesign init [dir]` | Writes a sample project and the agent skill. Never overwrites |
 | `kodesign check [dir]` | Validates the config |
 | `kodesign snap [dir] [--force]` | Renders every changed frame to an image |
-| `kodesign dev [dir] [--host] [--port <n>]` | Serves the canvas. `--host` opens it to your network and prints a QR code for your phone |
+| `kodesign dev [dir] [--host] [--port <n>] [--allow-host <name>]` | Serves the canvas. `--host` opens it to your network and prints a QR code for your phone. `--allow-host` accepts a proxy name such as a Tailscale `.ts.net` host |
 
 Set `KODESIGN_CHROME` to a browser binary when none is found.
 

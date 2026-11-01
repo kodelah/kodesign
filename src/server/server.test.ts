@@ -72,3 +72,20 @@ test('rejects requests whose Host is a DNS name, the shape of a rebinding attack
     expect((await fetch(server.url + '/api/config')).status).toBe(200);
   } finally { await server.close(); rmSync(root, { recursive: true, force: true }); }
 });
+
+test('an allowed host works behind an https proxy, whether or not the proxy keeps Host', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'kd-allow-'));
+  mkdirSync(join(root, 'screens'));
+  writeFileSync(join(root, 'screens/index.html'), 'hello');
+  writeFileSync(join(root, 'kodesign.config.js'), `export default {name:'T', groups:[{id:'g',title:'G',flows:[{key:'f',title:'F',app:'screens',frames:[{id:'A',name:'A',view:'a'}]}]}]}`);
+  const server = await startDev(root, { port: 0, watch: false, snapshots: false, allowedHosts: ['box.tail.ts.net'] });
+  try {
+    const note = (headers: Record<string, string>) => fetch(server.url + '/api/review', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ action: 'note', frame: 'A', text: 'x' }) });
+    const origin = 'https://box.tail.ts.net:8443';
+    expect((await fetch(server.url + '/api/config', { headers: { host: 'box.tail.ts.net:8443' } })).status).toBe(200);
+    expect((await note({ host: 'box.tail.ts.net:8443', origin })).status).toBe(201);
+    expect((await note({ origin })).status).toBe(201);
+    expect((await fetch(server.url + '/api/config', { headers: { host: 'evil.example' } })).status).toBe(403);
+    expect((await note({ origin: 'https://evil.example' })).status).toBe(403);
+  } finally { await server.close(); rmSync(root, { recursive: true, force: true }); }
+});
