@@ -1,0 +1,8 @@
+{
+  "name": "kodesign",
+  "version": "0.0.0",
+  "type": "module",
+  "bin": { "kodesign": "bin/kodesign.ts" },
+  "scripts": { "test": "bun test" },
+  "devDependencies": { "@types/bun": "latest" }
+}
