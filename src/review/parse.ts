@@ -2,6 +2,7 @@ import type { Note, Review, Screen, Status } from './types';
 
 export const SCREEN_RE = /^## (\S+) (.*?) · (draft|review|approved)(?: ([0-9a-f]{6,}))?$/;
 export const NOTE_RE = /^- \[( |x)\] (\d+) · (?:(\d+(?:\.\d)?)%,(\d+(?:\.\d)?)% · )?(.*)$/;
+export const UNPINNED_ESCAPE_RE = /^(?:\\|\d+(?:\.\d)?%,\d+(?:\.\d)?% · )/;
 export const REPLY_RE = /^  - agent (\S+) · (.*)$/;
 
 export function parseReview(text: string): Review {
@@ -20,7 +21,7 @@ export function parseReview(text: string): Review {
     }
     m = NOTE_RE.exec(l);
     if (m && screen) {
-      note = { id: Number(m[2]), open: m[1] === ' ', pin: m[3] ? { x: Number(m[3]), y: Number(m[4]) } : undefined, text: m[5], replies: [], line };
+      note = { id: Number(m[2]), open: m[1] === ' ', pin: m[3] ? { x: Number(m[3]), y: Number(m[4]) } : undefined, text: !m[3] && m[5].startsWith('\\') && UNPINNED_ESCAPE_RE.test(m[5].slice(1)) ? m[5].slice(1) : m[5], replies: [], line };
       screen.notes.push(note);
       maxId = Math.max(maxId, note.id);
       return;

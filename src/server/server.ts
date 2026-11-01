@@ -3,10 +3,10 @@ import { resolve } from 'node:path';
 import { loadConfig } from '../config/load';
 import { checkConfig } from '../config/check';
 import { parseReview } from '../review/parse';
-import { snapDir, targets, snapTargets } from '../snap/store';
+import { targets, snapTargets } from '../snap/store';
 import { findChromium, launchChromium, type Browser } from '../snap/chromium';
 import { Cdp } from '../snap/cdp';
-import { projectPath } from './paths';
+import { projectPath, snapshotPath, safeSnapshotDirectory } from './paths';
 import { viewerData } from './state';
 import { readReview, mutateReview, invalidateApprovals, ReviewError } from './review';
 import { watchProject } from './watch';
@@ -72,7 +72,7 @@ export async function startDev(root: string, opts: DevOptions = {}): Promise<Dev
         }
         if (path.startsWith('/snaps/')) {
           const rel = path.slice(7);
-          const file = /^[\w-]+\/[\w-]+(?:\.thumb)?\.webp$/.test(rel) ? projectPath(snapDir(root), rel) : undefined;
+          const file = /^[\w-]+\/[\w-]+(?:\.thumb)?\.webp$/.test(rel) ? snapshotPath(root, rel) : undefined;
           return file ? new Response(Bun.file(file), { headers: { 'Cache-Control': 'no-cache' } }) : new Response('Not found', { status: 404 });
         }
         if (['/', '/flow', '/system'].includes(path) || path.startsWith('/assets/')) {
@@ -88,6 +88,7 @@ export async function startDev(root: string, opts: DevOptions = {}): Promise<Dev
   const url = `http://${host}:${server.port}`;
   async function captureStale() {
     if (opts.snapshots === false || stopped) return;
+    if (!safeSnapshotDirectory(root) || data.config.groups.some(g => g.flows.some(f => !safeSnapshotDirectory(root, f.key)))) throw new Error('snapshot cache must stay inside the project root');
     if (!attempted) {
       attempted = true;
       const bin = opts.chromium ?? findChromium();

@@ -39,3 +39,20 @@ test('serves 12 frame config and assets while denying unsafe paths and foreign o
     expect((await fetch(server.url + '/favicon.ico')).status).toBe(204);
   } finally { await server.close(); rmSync(root, { recursive: true, force: true }); }
 });
+
+test('snapshot cache symlink cannot expose an external directory', async () => {
+  const { cpSync, symlinkSync } = await import('node:fs');
+  const root = mkdtempSync(join(tmpdir(), 'kd-cache-escape-'));
+  const outside = mkdtempSync(join(tmpdir(), 'kd-external-'));
+  cpSync('test/fixtures/kopitiam', root, { recursive: true });
+  mkdirSync(join(outside, 'order')); writeFileSync(join(outside, 'order/menu.webp'), 'external secret');
+  mkdirSync(join(root, '.kodesign')); symlinkSync(outside, join(root, '.kodesign/snaps'));
+  const server = await startDev(root, { port: 0, watch: false, out: () => {} });
+  try {
+    await server.idle();
+    expect((await fetch(server.url + '/snaps/order/menu.webp')).status).toBe(404);
+    const { readdirSync } = await import('node:fs');
+    expect(readdirSync(join(outside, 'order'))).toEqual(['menu.webp']);
+  }
+  finally { await server.close(); rmSync(root, { recursive: true, force: true }); rmSync(outside, { recursive: true, force: true }); }
+});

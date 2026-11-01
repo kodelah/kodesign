@@ -1,5 +1,5 @@
-import { realpathSync, statSync } from 'node:fs';
-import { join, relative, isAbsolute, sep } from 'node:path';
+import { realpathSync, statSync, existsSync } from 'node:fs';
+import { join, relative, isAbsolute, sep, dirname } from 'node:path';
 
 export function projectPath(root: string, encoded: string): string | undefined {
   try {
@@ -13,4 +13,22 @@ export function projectPath(root: string, encoded: string): string | undefined {
     if (rel.split(sep).some(p => p.startsWith('.') || p === 'node_modules')) return;
     return file;
   } catch { return; }
+}
+
+export function snapshotPath(root: string, encoded: string): string | undefined {
+  try {
+    const cache = join(root, '.kodesign', 'snaps');
+    const rel = relative(realpathSync(root), realpathSync(cache));
+    if (rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) return;
+    return projectPath(cache, encoded);
+  } catch { return; }
+}
+
+export function safeSnapshotDirectory(root: string, flow = ''): boolean {
+  try {
+    let ancestor = join(root, '.kodesign', 'snaps', flow);
+    while (!existsSync(ancestor)) ancestor = dirname(ancestor);
+    const rel = relative(realpathSync(root), realpathSync(ancestor));
+    return rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel);
+  } catch { return false; }
 }

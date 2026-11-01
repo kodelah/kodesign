@@ -1,4 +1,4 @@
-import { parseReview, REPLY_RE } from './parse';
+import { parseReview, REPLY_RE, UNPINNED_ESCAPE_RE } from './parse';
 import type { Status } from './types';
 
 const HEADER = '# Review';
@@ -26,7 +26,8 @@ export function addNote(text: string, frame: string, name: string, note: { text:
   const review = parseReview(ls.join('\n'));
   const id = review.nextId;
   const pin = note.pin ? `${pct(note.pin.x)}%,${pct(note.pin.y)}% · ` : '';
-  const line = `- [ ] ${id} · ${pin}${note.text}`;
+  const value = !note.pin && UNPINNED_ESCAPE_RE.test(note.text) ? '\\' + note.text : note.text;
+  const line = `- [ ] ${id} · ${pin}${value}`;
   const screen = review.screens.find(s => s.frame === frame);
   if (!screen) {
     endWithBlank(ls);

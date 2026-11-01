@@ -73,3 +73,14 @@ test('mixed line endings do not crash the writer', () => {
   const r = addNote(mixed, 'K-04', 'Pay', { text: 'b' });
   expect(r.text.split(/\r?\n/)).toEqual(['# Review', '', '## K-04 Pay · review', '', '- [ ] 1 · a', '- [ ] 2 · b', '']);
 });
+
+test('unpinned coordinate-shaped note text roundtrips without inventing pins', async () => {
+  const { parseReview } = await import('./parse');
+  for (const value of ['20%,30% · hello', '20.1%,30.2% · hello', '\\20%,30% · hello', '\\\\path', 'ordinary text']) {
+    const result = addNote('', 'A', 'A', { text: value });
+    const note = parseReview(result.text).screens[0].notes[0];
+    expect(note.text).toBe(value); expect(note.pin).toBeUndefined();
+  }
+  const pinned = parseReview(addNote('', 'A', 'A', { text: '20%,30% · hello', pin: { x: 1, y: 2 } }).text).screens[0].notes[0];
+  expect(pinned.text).toBe('20%,30% · hello'); expect(pinned.pin).toEqual({ x: 1, y: 2 });
+});
