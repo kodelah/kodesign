@@ -66,3 +66,10 @@ test('prose lines survive every write', () => {
   t = setNoteOpen(t, 3, false);
   expect(t).toContain('Reviewed on the phone.');
 });
+
+test('mixed line endings do not crash the writer', () => {
+  const mixed = '# Review\n\n## K-04 Pay · review\r\n\r\n- [ ] 1 · a\n';
+  expect(setNoteOpen(mixed, 1, false)).toContain('- [x] 1 · a');
+  const r = addNote(mixed, 'K-04', 'Pay', { text: 'b' });
+  expect(r.text.split(/\r?\n/)).toEqual(['# Review', '', '## K-04 Pay · review', '', '- [ ] 1 · a', '- [ ] 2 · b', '']);
+});

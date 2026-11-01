@@ -93,3 +93,18 @@ test('two frames on the same row and column', () => {
   expect(p[0].path).toBe('groups[0].flows[0].frames[1]');
   expect(p[0].message).toContain('col 0');
 });
+
+test('a frame without a view is reported', () => {
+  const c = base();
+  delete (c.groups[0].flows[0].frames[1] as Partial<{ view: string }>).view;
+  const p = checkConfig(c, DIR).find(x => x.path === 'groups[0].flows[0].frames[1]')!;
+  expect(p.message).toContain('view');
+});
+
+test('a flow without a key, title, or app is reported', () => {
+  const c = base();
+  const flow = c.groups[0].flows[0] as Partial<{ key: string; title: string; app: string }>;
+  delete flow.key; delete flow.title; delete flow.app;
+  const messages = checkConfig(c, DIR).map(x => x.message).join(' ');
+  for (const field of ['key', 'title', 'app']) expect(messages).toContain(field);
+});

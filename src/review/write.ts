@@ -5,7 +5,8 @@ const HEADER = '# Review';
 
 function lines(text: string): { ls: string[]; nl: string } {
   const nl = text.includes('\r\n') ? '\r\n' : '\n';
-  return { ls: text ? text.split(nl) : [HEADER, ''], nl };
+  // split on either ending so a hand-edited file with mixed endings keeps one index space with parseReview
+  return { ls: text ? text.split(/\r?\n/) : [HEADER, ''], nl };
 }
 
 function heading(frame: string, name: string, status: Status, hash?: string): string {

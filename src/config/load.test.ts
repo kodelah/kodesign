@@ -1,4 +1,7 @@
 import { expect, test } from 'bun:test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DEFAULT_FRAME, normalize } from './types';
 import { loadConfig } from './load';
 
@@ -21,4 +24,16 @@ test('normalize fills every optional list', () => {
 
 test('missing config throws a one-line error', async () => {
   await expect(loadConfig('test/fixtures/nope')).rejects.toThrow(/^kodesign\.config\.js: /);
+});
+
+test('a config with no default export throws a one-line error', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kodesign-'));
+  writeFileSync(join(dir, 'kodesign.config.js'), 'export const x = 1;\n');
+  await expect(loadConfig(dir)).rejects.toThrow(/^kodesign\.config\.js: default export must be an object$/);
+});
+
+test('a config with the wrong shape throws a one-line error', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kodesign-'));
+  writeFileSync(join(dir, 'kodesign.config.js'), "export default { name: 'x', groups: 'oops' };\n");
+  await expect(loadConfig(dir)).rejects.toThrow(/^kodesign\.config\.js: [^\n]+$/);
 });

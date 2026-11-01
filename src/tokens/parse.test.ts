@@ -33,3 +33,8 @@ test('media blocks are ignored', () => {
 test('empty css gives empty groups', () => {
   expect(parseTokens('')).toEqual({ color: [], font: [], text: [], space: [], radius: [], other: [], fontFaces: [] });
 });
+
+test('a declaration after a comment is kept', () => {
+  const t = parseTokens(':root {\n  /* Brand */\n  --color-primary: #123;\n  --color-bg: #fff;\n}');
+  expect(t.color.map(x => x.name)).toEqual(['color-primary', 'color-bg']);
+});

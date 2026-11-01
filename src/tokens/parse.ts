@@ -25,6 +25,7 @@ function stripMedia(css: string): string {
 
 export function parseTokens(css: string): Tokens {
   const t: Tokens = { color: [], font: [], text: [], space: [], radius: [], other: [], fontFaces: [] };
+  css = css.replace(/\/\*[\s\S]*?\*\//g, '');
   for (const m of css.matchAll(/@font-face\s*\{[^}]*\}/g)) t.fontFaces.push(m[0]);
   for (const block of stripMedia(css).matchAll(/:root\s*\{([^}]*)\}/g)) {
     for (const decl of block[1].split(';')) {
