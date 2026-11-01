@@ -1,0 +1,193 @@
+import { cpSync, mkdtempSync, mkdirSync, writeFileSync, appendFileSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import assert from 'node:assert/strict';
+import { startDev } from '../src/server/server';
+import { launchChromium, findChromium } from '../src/snap/chromium';
+import { Cdp } from '../src/snap/cdp';
+
+const root = mkdtempSync(join(tmpdir(), 'kd-viewer-project-'));
+const artifacts = mkdtempSync(join(tmpdir(), 'kd-viewer-artifacts-'));
+cpSync('test/fixtures/kopitiam', root, { recursive: true });
+mkdirSync(join(root, 'fonts'), { recursive: true });
+cpSync('src/web/assets/geist.woff2', join(root, 'fonts/project.woff2'));
+const cssFile = join(root, 'tokens.css');
+writeFileSync(cssFile, readFileSync(cssFile, 'utf8').replace('../fonts/bricolage-grotesque-800-latin.woff2', 'fonts/project.woff2') + '\n:root { --color-alias: var(--color-accent); } body { background: red; } .btn { background: var(--color-accent); color: white; }');
+const server = await startDev(root, { port: 0 });
+await server.idle();
+const browser = await launchChromium(findChromium()!);
+const cdp = await Cdp.connect(browser.wsUrl);
+const errors: string[] = [];
+const { targetId } = await cdp.send<{ targetId: string }>('Target.createTarget', { url: 'about:blank' });
+const { sessionId } = await cdp.send<{ sessionId: string }>('Target.attachToTarget', { targetId, flatten: true });
+const send = <T = any>(method: string, params: object = {}) => cdp.send<T>(method, params, sessionId);
+cdp.on('Runtime.exceptionThrown', (p, s) => { if (s === sessionId) errors.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text); });
+cdp.on('Runtime.consoleAPICalled', (p, s) => { if (s === sessionId && p.type === 'error') errors.push(p.args.map((a: any) => a.value ?? a.description).join(' ')); });
+cdp.on('Log.entryAdded', (p, s) => { if (s === sessionId && p.entry.level === 'error') errors.push(p.entry.text + ' ' + (p.entry.url || '')); });
+await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
+async function evaluate<T = any>(expression: string): Promise<T> {
+  const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+  return r.result.value;
+}
+async function wait(expression: string, message: string) {
+  const end = Date.now() + 12000;
+  while (Date.now() < end) { if (await evaluate(expression)) return; await Bun.sleep(60); }
+  throw new Error(message);
+}
+async function navigate(path: string, width: number, height: number) {
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+  let loaded!: () => void;
+  const load = new Promise<void>(r => { loaded = r; });
+  const off = cdp.on('Page.loadEventFired', (_, s) => { if (s === sessionId) loaded(); });
+  try { await send('Page.navigate', { url: server.url + path }); await load; } finally { off(); }
+  await wait('document.querySelector(".app") && document.readyState === "complete"', 'app did not load');
+}
+async function screenshot(name: string) {
+  await evaluate('document.fonts.ready');
+  await evaluate('Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})))');
+  await Bun.sleep(50);
+  const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+  writeFileSync(join(artifacts, name + '.png'), Buffer.from(r.data, 'base64'));
+}
+async function clickButton(label: string) {
+  const ok = await evaluate(`(() => { const b = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(label)} || b.getAttribute('aria-label') === ${JSON.stringify(label)}); if (!b) return false; b.click(); return true; })()`);
+  assert(ok, 'missing button: ' + label);
+}
+const { identifier: fetchHook } = await send('Page.addScriptToEvaluateOnNewDocument', {source: `(() => {
+  const original = window.fetch; let configRequests = 0;
+  window.fetch = async (...args) => {
+    const response = await original(...args);
+    if (args[0] === '/api/config' && ++configRequests === 1) {
+      const data = await response.json(); data.config.name = 'Stale response';
+      await new Promise(r => setTimeout(r, 400));
+      return new Response(JSON.stringify(data), {headers:{'content-type':'application/json'}});
+    }
+    return response;
+  };
+})()`});
+try {
+  await navigate('/flow?frame=K-02', 1440, 1000);
+  await wait('document.querySelectorAll("[data-frame]").length === 12 && [...document.querySelectorAll(".frame img")].every(i => i.complete && i.naturalWidth > 0)', 'frames did not load');
+  assert.equal(await evaluate('document.querySelectorAll(".world svg").length'), 1);
+  assert.equal(await evaluate('document.querySelectorAll("iframe").length'), 0);
+  await Bun.sleep(500);
+  assert.equal(await evaluate('document.querySelector("header strong").textContent'), 'Kopitiam Demo', 'late API response replaced newer state');
+  await send('Page.removeScriptToEvaluateOnNewDocument', {identifier: fetchHook});
+  const desktopTransform = await evaluate('document.querySelector(".world").style.transform'); assert(desktopTransform.includes('scale('));
+  await screenshot('flow-desktop');
+  await navigate('/flow?frame=K-02', 390, 844);
+  await wait('document.querySelectorAll("[data-frame]").length === 12', 'phone frames missing');
+  assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'phone chrome overflows');
+  await wait('document.querySelector(".world").style.transform.includes("scale(")', 'phone camera did not initialize');
+  assert(await evaluate(`(() => { const r = document.querySelector('[data-frame="K-02"]').getBoundingClientRect(); return Math.abs((r.left + r.width/2) - innerWidth/2) < 2; })()`), 'phone deep link is not centered');
+  await screenshot('flow-phone');
+  await evaluate(`(() => { const f = document.querySelector('[data-frame="K-02"]'); f.focus(); f.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter',bubbles:true})); })()`);
+  await wait('document.querySelectorAll("iframe").length === 1', 'live sheet did not open');
+  assert((await evaluate('document.querySelector("iframe").src')).endsWith('?start=menu'));
+  await screenshot('sheet-phone');
+  await clickButton('Comment');
+  await evaluate(`(() => { const el = document.querySelector('.pin-overlay'); const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('click', {bubbles:true, clientX:r.left+r.width*.62, clientY:r.top+r.height*.4})); })()`);
+  await wait('document.querySelector("#sheet-note-input")', 'note form missing');
+  const noteText = '20%,30% · <img src=x onerror=window.bad=1>';
+  await evaluate(`(() => { const input = document.querySelector('#sheet-note-input'); input.scrollIntoView({block:'center'}); input.value = ${JSON.stringify(noteText)}; input.dispatchEvent(new Event('input', {bubbles:true})); })()`);
+  await wait(`[...document.querySelectorAll('button')].some(b => b.textContent === 'Save note' && !b.disabled)`, 'save note disabled');
+  await clickButton('Save note');
+  await wait(`document.querySelector('.sheet-notes').textContent.includes(${JSON.stringify(noteText)})`, 'note not displayed');
+  assert.equal(await evaluate('document.querySelectorAll(".sheet-notes img").length'), 0);
+  let review = await (await fetch(server.url + '/api/review')).json();
+  assert.deepEqual(review.screens[0].notes[0].pin, {x:62,y:40});
+  assert.equal(review.screens[0].notes[0].text, noteText);
+  await clickButton('Approve');
+  await wait(`fetch('/api/review').then(r=>r.json()).then(r=>r.screens[0].status === 'approved')`, 'approval did not persist');
+  const reviewFile = join(root, 'review.md');
+  writeFileSync(reviewFile, readFileSync(reviewFile, 'utf8').replace('- [ ] 1', '- [x] 1').replace(noteText, noteText + '\n  - agent 2026-11-02 · Updated from a new session.'));
+  await wait(`document.querySelector('.sheet-notes').textContent.includes('Updated from a new session.')`, 'agent reply not updated over websocket');
+  await clickButton('Reopen');
+  await wait(`fetch('/api/review').then(r=>r.json()).then(r=>r.screens[0].notes[0].open)`, 'note did not reopen');
+  assert(await evaluate(`document.querySelector('.sheet-header').getBoundingClientRect().top >= 0`), 'sheet close controls scrolled out of view');
+  await screenshot('sheet-notes-phone');
+  await evaluate(`Object.defineProperty(navigator, 'clipboard', {value:undefined,configurable:true}); window.copyCommandUsed=false; const originalCopy = document.execCommand.bind(document); document.execCommand = command => {window.copyCommandUsed = command === 'copy'; return originalCopy(command);}; document.querySelector('.sheet-actions details').open=true;`);
+  await clickButton('Copy deep link');
+  await wait('window.copyCommandUsed', 'HTTP clipboard fallback did not run');
+  assert.equal(await evaluate('document.querySelectorAll(".sheet-error").length'), 0);
+  await evaluate(`document.querySelector('header .fit').focus()`);
+  assert(await evaluate(`document.querySelector('.sheet').contains(document.activeElement)`), 'modal focus escaped to background');
+  assert(await evaluate(`document.querySelector('.sheet-pin').getBoundingClientRect().width >= 44`), 'note pin touch target is too small');
+  await clickButton('Done commenting');
+  await evaluate(`(() => { const doc = document.querySelector('iframe').contentDocument; doc.querySelector('[data-view="menu"] button').click(); })()`);
+  assert(await evaluate(`!document.querySelector('iframe').contentDocument.querySelector('[data-view="cart"]').hidden`), 'interactive screen navigation failed');
+  await evaluate(`document.querySelector('iframe').contentDocument.querySelector('[data-view="cart"] button').focus()`);
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await wait('document.querySelectorAll("iframe").length === 0', 'sheet close left an iframe behind');
+  const retainedCamera = await evaluate('document.querySelector(".world").style.transform');
+  await clickButton('System');
+  await wait(`document.querySelector('#system-component-0 div')?.shadowRoot?.querySelector('button')`, 'navigation to system failed');
+  await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', {key:'f'}))`);
+  assert.equal(await evaluate('document.querySelector(".world").style.transform'), retainedCamera);
+  await clickButton('Flow');
+  assert.equal(await evaluate('document.querySelector(".world").style.transform'), retainedCamera);
+  await navigate('/system', 1440, 1000);
+  await wait(`document.querySelector('#system-component-0 div')?.shadowRoot?.querySelector('button')`, 'component did not render inside shadow root');
+  assert.equal(await evaluate('document.querySelectorAll("iframe").length'), 0);
+  assert(await evaluate(`(() => { const host = document.querySelector('#system-component-0 div'); return getComputedStyle(host.shadowRoot.querySelector('button')).backgroundColor === 'rgb(139, 124, 246)'; })()`), 'component tokens did not apply');
+  assert(await evaluate(`getComputedStyle(document.body).backgroundColor !== 'rgb(255, 0, 0)'`), 'project CSS leaked into viewer');
+  await evaluate('document.fonts.ready');
+  assert(await evaluate(`document.fonts.check('16px "Bricolage Grotesque"')`), 'project font did not load');
+  await screenshot('system-desktop');
+  await navigate('/system', 390, 844);
+  await wait(`document.querySelector('#system-component-0 div')?.shadowRoot?.querySelector('button')`, 'phone component missing');
+  assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'phone system overflows');
+  await evaluate(`document.querySelector('.system-picker select').value = 'system-component-0'; document.querySelector('.system-picker select').dispatchEvent(new Event('change', {bubbles:true}));`);
+  await screenshot('system-phone');
+  appendFileSync(join(root, 'system/button.html'), '<p>Updated component</p>');
+  await wait(`document.querySelector('#system-component-0 div')?.shadowRoot?.textContent.includes('Updated component')`, 'component did not reload after edit');
+  await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-color-scheme',value:'dark'}]});
+  await screenshot('system-phone-dark');
+  assert(await evaluate(`getComputedStyle(document.documentElement).getPropertyValue('--page').trim() === '#171717'`), 'dark chrome did not apply');
+  await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-color-scheme',value:'light'}]});
+  await navigate('/flow?frame=K-04', 1440, 1000);
+  await wait(`document.querySelector('[data-frame="K-04"]')`, 'desktop frame missing');
+  await evaluate(`(() => { const f = document.querySelector('[data-frame="K-04"]'); f.focus(); f.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter',bubbles:true})); })()`);
+  await wait('document.querySelectorAll("iframe").length === 1', 'desktop sheet missing');
+  assert(await evaluate(`document.querySelector('.sheet-header p').textContent.includes('Demo payment always succeeds')`), 'frame caption missing');
+  await screenshot('sheet-desktop');
+  await clickButton('Close preview');
+  await wait('document.querySelectorAll("iframe").length === 0', 'desktop close left iframe');
+  assert.equal(await evaluate('document.activeElement.dataset.frame'), 'K-04');
+  const { loadConfig } = await import('../src/config/load');
+  const { frameHash } = await import('../src/snap/hash');
+  const config = await loadConfig(root);
+  const large = { ...config, links: [], groups: [{ id: 'large', title: 'Scale check', flows: Array.from({length:10}, (_, lane) => ({
+    key: 'large-' + lane, title: 'Flow ' + (lane + 1), app: 'screens/kopitiam',
+    edges: Array.from({length:19}, (_, i) => ({from:'view-' + i, to:'view-' + (i+1)})),
+    frames: Array.from({ length: 20 }, (_, i) => ({ id: 'L-' + (lane*20+i), name: 'Frame ' + (lane*20+i), view: 'view-' + i })),
+  })) }] };
+  for (const flow of large.groups[0].flows) {
+    const hash = frameHash(root, flow, large);
+    const destination = join(root, '.kodesign/snaps', flow.key); mkdirSync(destination, { recursive: true });
+    for (const frame of flow.frames) {
+      cpSync(join(root, '.kodesign/snaps/order/menu.webp'), join(destination, frame.view + '.webp'));
+      cpSync(join(root, '.kodesign/snaps/order/menu.thumb.webp'), join(destination, frame.view + '.thumb.webp'));
+      writeFileSync(join(destination, frame.view + '.hash'), hash);
+    }
+  }
+  writeFileSync(join(root, 'kodesign.config.js'), 'export default ' + JSON.stringify(large));
+  await server.refresh(); await server.idle();
+  await navigate('/flow', 390, 844);
+  await wait('document.querySelectorAll("[data-frame]").length === 200', 'large project frames missing');
+  await wait('[...document.querySelectorAll(".frame img")].every(i => i.src.includes(".thumb.webp"))', 'fit-all did not select thumbnails');
+  assert.equal(await evaluate('document.querySelectorAll(".world svg").length'), 1);
+  assert.equal(await evaluate('document.querySelectorAll("iframe").length'), 0);
+  assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'large project chrome overflows');
+  const beforePan = await evaluate('document.querySelector(".world").style.transform');
+  await evaluate(`window.canvasMutations = []; window.canvasObserver = new MutationObserver(records => window.canvasMutations.push(...records.map(r => ({world:r.target === document.querySelector('.world'), attribute:r.attributeName})))); window.canvasObserver.observe(document.querySelector('.world'), {attributes:true,subtree:true});`);
+  await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 180, y: 300, deltaX: 100, deltaY: 60 });
+  await wait(`document.querySelector('.world').style.transform !== ${JSON.stringify(beforePan)}`, 'wheel did not pan');
+  assert(await evaluate('window.canvasMutations.every(r => r.world && r.attribute === "style")'), 'pan mutated frame nodes');
+  await evaluate('window.canvasObserver.disconnect()');
+  await screenshot('flow-200-phone');
+  console.log(JSON.stringify({ artifacts, desktopTransform, errors }, null, 2));
+  assert.deepEqual(errors, []);
+} finally { cdp.close(); await browser.close(); await server.close(); rmSync(root, { recursive: true, force: true }); }
