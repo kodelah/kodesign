@@ -1,4 +1,7 @@
+import { renderUnicodeCompact } from 'uqr';
 import { startDev, type DevOptions, type DevServer } from '../server/server';
+
+export const LAN_WARNING = 'warning: anyone on this network can open this project and add review notes';
 
 export function parseDevArgs(args: string[]): { dir: string; hostname: string; port: number } {
   let dir: string | undefined; let hostname = '127.0.0.1'; let port = 4321;
@@ -20,7 +23,10 @@ export async function runDev(dir: string, opts: DevOptions = {}): Promise<DevSer
   out(server.url);
   if (opts.hostname === '0.0.0.0') {
     const { networkInterfaces } = await import('node:os');
-    for (const addresses of Object.values(networkInterfaces())) for (const a of addresses ?? []) if (a.family === 'IPv4' && !a.internal) out(`http://${a.address}:${new URL(server.url).port}`);
+    const lan = Object.values(networkInterfaces()).flat().filter(a => a?.family === 'IPv4' && !a.internal).map(a => `http://${a!.address}:${new URL(server.url).port}`);
+    for (const u of lan) out(u);
+    if (lan[0]) for (const line of renderUnicodeCompact(lan[0]).split('\n')) out(line);
+    out(LAN_WARNING);
   }
   return server;
 }
