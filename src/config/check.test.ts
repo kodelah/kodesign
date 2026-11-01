@@ -1,0 +1,95 @@
+import { expect, test } from 'bun:test';
+import { type Config, normalize } from './types';
+import { checkConfig } from './check';
+
+const DIR = 'test/fixtures/kopitiam';
+
+function base(): Config {
+  return normalize({
+    name: 'T',
+    styles: ['tokens.css'],
+    system: [{ file: 'system/button.html', name: 'Button' }],
+    groups: [{ id: 'g', title: 'G', flows: [{
+      key: 'order', title: 'Order', app: 'screens/kopitiam',
+      frames: [
+        { id: 'K-01', name: 'A', view: 'a' },
+        { id: 'K-02', name: 'B', view: 'b' },
+        { id: 'K-03', name: 'C', view: 'c', row: 1 },
+      ],
+      edges: [{ from: 'a', to: 'b' }],
+    }] }],
+  });
+}
+
+test('valid config has no problems', () => {
+  expect(checkConfig(base(), DIR)).toEqual([]);
+});
+
+test('edge to an unknown view', () => {
+  const c = base();
+  c.groups[0].flows[0].edges = [{ from: 'a', to: 'zzz' }];
+  const p = checkConfig(c, DIR);
+  expect(p.length).toBe(1);
+  expect(p[0].path).toBe('groups[0].flows[0].edges[0]');
+  expect(p[0].message).toContain('zzz');
+});
+
+test('link to an unknown flow', () => {
+  const c = base();
+  c.links = [{ from: 'order', to: 'nope' }];
+  expect(checkConfig(c, DIR).map(p => p.path)).toEqual(['links[0]']);
+});
+
+test('link fromView not in flow', () => {
+  const c = base();
+  c.links = [{ from: 'order', to: 'order', fromView: 'zzz' }];
+  expect(checkConfig(c, DIR).map(p => p.path)).toEqual(['links[0]']);
+});
+
+test('duplicate frame ids across flows', () => {
+  const c = base();
+  c.groups[0].flows.push({ key: 'two', title: 'Two', app: 'screens/kopitiam', frames: [{ id: 'K-01', name: 'X', view: 'x' }], edges: [] });
+  expect(checkConfig(c, DIR).map(p => p.path)).toEqual(['groups[0].flows[1].frames[0]']);
+});
+
+test('duplicate views within a flow', () => {
+  const c = base();
+  c.groups[0].flows[0].frames[1].view = 'a';
+  const p = checkConfig(c, DIR);
+  expect(p.map(x => x.path)).toContain('groups[0].flows[0].frames[1]');
+});
+
+test('duplicate flow keys', () => {
+  const c = base();
+  c.groups[0].flows.push({ key: 'order', title: 'Two', app: 'screens/kopitiam', frames: [], edges: [] });
+  expect(checkConfig(c, DIR).map(p => p.path)).toEqual(['groups[0].flows[1]']);
+});
+
+test('missing app index.html', () => {
+  const c = base();
+  c.groups[0].flows[0].app = 'screens/missing';
+  const p = checkConfig(c, DIR);
+  expect(p.length).toBe(1);
+  expect(p[0].message).toContain('screens/missing/index.html');
+});
+
+test('missing system file', () => {
+  const c = base();
+  c.system = [{ file: 'system/nope.html', name: 'X' }];
+  expect(checkConfig(c, DIR).map(p => p.path)).toEqual(['system[0]']);
+});
+
+test('missing style file', () => {
+  const c = base();
+  c.styles = ['nope.css'];
+  expect(checkConfig(c, DIR).map(p => p.path)).toEqual(['styles[0]']);
+});
+
+test('two frames on the same row and column', () => {
+  const c = base();
+  c.groups[0].flows[0].frames[1].col = 0;
+  const p = checkConfig(c, DIR);
+  expect(p.length).toBe(1);
+  expect(p[0].path).toBe('groups[0].flows[0].frames[1]');
+  expect(p[0].message).toContain('col 0');
+});
