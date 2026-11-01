@@ -1,7 +1,7 @@
 import { renderUnicodeCompact } from 'uqr';
 import { startDev, type DevOptions, type DevServer } from '../server/server';
 
-export const LAN_WARNING = 'warning: anyone on this network can open this project and add review notes';
+export const LAN_WARNING = "warning: anyone on this network can read this project's files, review.md included, and add review notes";
 
 export function parseDevArgs(args: string[]): { dir: string; hostname: string; port: number } {
   let dir: string | undefined; let hostname = '127.0.0.1'; let port = 4321;

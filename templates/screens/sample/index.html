@@ -9,14 +9,27 @@
 </head>
 <body>
 <section class="scr" data-view="welcome" data-screen-root>
-  <h1>Welcome</h1>
-  <p>Each screen is one section. The canvas shows it with ?screen=welcome.</p>
-  <button class="btn btn--primary" data-go="home">Get started</button>
+  <div class="hero">
+    <div class="mark">W</div>
+    <h1>Plan your week in two minutes</h1>
+    <p class="lead">Weekly turns a messy list into three things worth doing today.</p>
+  </div>
+  <div class="actions">
+    <button class="btn btn--primary" data-go="home">Get started</button>
+    <button class="btn btn--ghost" data-go="home">I already have an account</button>
+  </div>
 </section>
 <section class="scr" data-view="home" data-screen-root>
-  <h1>Home</h1>
-  <p>Tap a frame on the canvas to run the prototype from here.</p>
-  <button class="btn" data-go="welcome">Back</button>
+  <p class="eyebrow">Monday, 2 November</p>
+  <h1>Good morning, Aina</h1>
+  <div class="summary"><strong>3</strong><span>things left for today</span></div>
+  <ul class="list">
+    <li class="row"><span class="tick tick--done"></span><div><b>Send the invoice</b><small>Done at 9:12</small></div></li>
+    <li class="row"><span class="tick"></span><div><b>Review the landing copy</b><small>30 min</small></div><span class="tag">Work</span></li>
+    <li class="row"><span class="tick"></span><div><b>Book the dentist</b><small>5 min</small></div></li>
+    <li class="row"><span class="tick"></span><div><b>Gym, legs</b><small>Evening</small></div><span class="tag">Health</span></li>
+  </ul>
+  <button class="btn" data-go="welcome">Sign out</button>
 </section>
 <script>
   const q = new URLSearchParams(location.search);

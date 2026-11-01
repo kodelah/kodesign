@@ -1,14 +1,17 @@
 :root {
-  --color-bg: #FAFAF9;
+  --color-bg: #F7F7F5;
   --color-surface: #FFFFFF;
-  --color-text: #1C1917;
-  --color-accent: #2563EB;
+  --color-text: #18181B;
+  --color-muted: #71717A;
+  --color-line: #E4E4E7;
+  --color-accent: #2F5BEA;
+  --color-accent-soft: #E8EEFD;
 
-  --font-display: ui-serif, Georgia, serif;
+  --font-display: ui-serif, "New York", Georgia, serif;
   --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --text-display: 32px;
-  --text-title: 20px;
+  --text-display: 34px;
+  --text-title: 17px;
   --text-body: 15px;
   --text-small: 13px;
 
@@ -16,7 +19,8 @@
   --space-2: 8px;
   --space-3: 16px;
   --space-4: 24px;
+  --space-5: 40px;
 
-  --radius-control: 10px;
-  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-card: 18px;
 }

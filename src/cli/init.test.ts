@@ -92,3 +92,12 @@ test('a flag is not taken for a directory', () => {
   expect(r.exitCode).toBe(2);
   expect(require('node:fs').existsSync('--x')).toBe(false);
 });
+
+test('a path that is a file gives one line and exit 1', () => {
+  const file = join(temp(), 'taken');
+  writeFileSync(file, 'x');
+  const lines: string[] = [];
+  expect(runInit(file, l => lines.push(l))).toBe(1);
+  expect(lines.length).toBe(1);
+  expect(lines[0]).toStartWith('cannot create a project in ');
+});

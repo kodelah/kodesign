@@ -26,6 +26,11 @@ function appendLine(file: string, line: string): 'created' | 'updated' | 'kept' 
 
 export function runInit(dir: string, out: (line: string) => void): number {
   if (existsSync(join(dir, 'kodesign.config.js'))) { out(`kodesign.config.js already exists in ${dir}`); return 1; }
+  try { return write(dir, out); }
+  catch (e) { out(`cannot create a project in ${dir}: ${(e as Error).message.split('\n')[0]}`); return 1; }
+}
+
+function write(dir: string, out: (line: string) => void): number {
   mkdirSync(dir, { recursive: true });
   for (const [from, to] of FILES) {
     const target = join(dir, to);

@@ -14,7 +14,7 @@ test('--host prints a QR and the warning', async () => {
   try {
     expect(lines.some(l => /[▀▄█]/.test(l))).toBe(true);
     expect(lines.at(-1)).toBe(LAN_WARNING);
-    expect(LAN_WARNING).toBe('warning: anyone on this network can open this project and add review notes');
+    expect(LAN_WARNING).toBe('warning: anyone on this network can read this project\'s files, review.md included, and add review notes');
   } finally { await server.close(); }
 });
 

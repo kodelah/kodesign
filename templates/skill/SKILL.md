@@ -40,10 +40,10 @@ Every screen app's `index.html` honours these URLs.
 
 Rules:
 
-1. Each view is one `<section class="scr" data-view="<view>" data-screen-root>`. Every frame `view` in the config needs a matching section.
+1. Each view is one `<section class="scr" data-view="<view>" data-screen-root>`. Every frame `view` in the config needs a matching section. `check` does not read screen HTML: a missing section silently shows the first view, so compare the snapshots after `snap`.
 2. Keep `.scr[hidden] { display: none; }` in `styles.css`. Without it, a `display` rule on `.scr` shows every view at once.
 3. Navigation uses `data-go="<view>"` on a button or link.
-4. Link `../../tokens.css` and `../../styles.css`. Use no CDN, no external fonts, no network calls.
+4. Link `tokens.css` and `styles.css` relative to the app folder: `../../` for `screens/<app>/`. Use no CDN, no external fonts, no network calls.
 5. The page must finish loading with no console errors and no missing files. A console error fails the snapshot.
 6. Fonts load before capture. Keep them local and referenced from CSS.
 
@@ -138,7 +138,7 @@ At the start of every session:
 
 | Command | Does | Success |
 |---|---|---|
-| `kodesign check` | Validates the config: views, links, files, duplicates, overlapping frames | Prints `ok: ...`, exit 0 |
+| `kodesign check` | Validates the config: edge and link views, files, duplicates, names, overlapping frames | Prints `ok: ...`, exit 0 |
 | `kodesign snap` | Renders every changed frame in Chromium, reports console errors | Last line ends `failed 0`, exit 0 |
 | `kodesign snap --force` | Renders every frame again | Same |
 | `kodesign dev` | Serves the canvas at `http://127.0.0.1:4321` | Leave it to the reviewer |
