@@ -16,7 +16,7 @@ async function build(): Promise<Map<string, Blob>> {
   const result = await Bun.build({ entrypoints: [resolve(web, 'main.tsx')], target: 'browser', minify: true, naming: 'main.[ext]' });
   if (!result.success) throw new Error(result.logs.map(l => l.message).join('\n'));
   for (const output of result.outputs) files.set('/assets/' + basename(output.path), output);
-  files.set('/assets/style.css', new Blob([readFileSync(resolve(web, 'style.css'))], { type: 'text/css' }));
+  for (const name of ['style.css', 'system.css']) files.set('/assets/' + name, new Blob([readFileSync(resolve(web, name))], { type: 'text/css' }));
   const { readdirSync } = await import('node:fs');
   for (const name of readdirSync(resolve(web, 'assets'))) if (name.endsWith('.woff2')) files.set('/assets/' + name, new Blob([readFileSync(resolve(web, 'assets', name))], { type: 'font/woff2' }));
   files.set('/', new Blob([readFileSync(resolve(web, 'index.html'))], { type: 'text/html' }));
