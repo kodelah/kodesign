@@ -56,3 +56,37 @@ test('closed connection fails every remaining target', async () => {
   expect(result).toHaveLength(12);
   expect(result.every(r => r.status === 'failed' && r.error?.includes('cdp closed'))).toBe(true);
 });
+
+test('publication waits for another process holding the frame lock', async () => {
+  const root = project(); const list = (await listFor(root)).slice(0, 1);
+  const base = join(snapDir(root), list[0].flow, list[0].view);
+  const { mkdirSync } = await import('node:fs');
+  mkdirSync(base + '.lock', { recursive: true });
+  const pending = snapTargets(cdp, root, list);
+  try {
+    await Bun.sleep(1200);
+    expect(existsSync(base + '.hash')).toBe(false);
+  } finally { rmSync(base + '.lock', { recursive: true, force: true }); }
+  expect((await pending)[0].status).toBe('snapped');
+});
+
+test('overlapping processes publish matching images and hash', async () => {
+  const root = project(); const original = (await listFor(root))[0];
+  const a = { ...original, w: 100, h: 120, hash: 'aaaaaaaaaaaa' };
+  const b = { ...original, w: 160, h: 180, hash: 'bbbbbbbbbbbb' };
+  const script = `import { Cdp } from './src/snap/cdp'; import { snapTargets } from './src/snap/store';
+    const [root, ws, json] = Bun.argv.slice(-3); const c = await Cdp.connect(ws);
+    try { const [result] = await snapTargets(c, root, [JSON.parse(json)], { force: true });
+      if (result.status !== 'snapped') throw new Error(result.error); } finally { c.close(); }`;
+  const children = [a, b].map(t => Bun.spawn(['bun', '-e', script, root, browser.wsUrl, JSON.stringify(t)], { stdout: 'ignore', stderr: 'pipe' }));
+  for (const child of children) {
+    const err = await new Response(child.stderr).text();
+    expect({ exit: await child.exited, err }).toEqual({ exit: 0, err: '' });
+  }
+  const base = join(snapDir(root), original.flow, original.view);
+  const final = readFileSync(base + '.hash', 'utf8') === a.hash ? a : b;
+  const { webpSize } = await import('../../test/webp');
+  expect(webpSize(readFileSync(base + '.webp'))).toEqual({ w: final.w * 2, h: final.h * 2 });
+  expect(webpSize(readFileSync(base + '.thumb.webp'))).toEqual({ w: final.w / 2, h: final.h / 2 });
+  expect(existsSync(base + '.lock')).toBe(false);
+}, 30000);

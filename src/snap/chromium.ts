@@ -50,7 +50,13 @@ export async function launchChromium(bin: string, timeoutMs = 10000): Promise<Br
   let closing: Promise<void> | undefined;
   const close = () => closing ??= (async () => {
     proc.kill();
-    await proc.exited;
+    let killTimer: ReturnType<typeof setTimeout>;
+    try {
+      await Promise.race([proc.exited, new Promise<void>(resolve => {
+        killTimer = setTimeout(() => { proc.kill('SIGKILL'); resolve(); }, 100);
+      })]);
+      await proc.exited;
+    } finally { clearTimeout(killTimer!); }
     rmSync(profile, { recursive: true, force: true });
   })();
   let timer: ReturnType<typeof setTimeout>;
@@ -65,7 +71,7 @@ export async function launchChromium(bin: string, timeoutMs = 10000): Promise<Br
           if (match) resolve(match[1]);
         }
       })();
-      proc.exited.then(async () => { await read; reject(new Error(`chromium exited: ${stderr.split('\n')[0]}`)); });
+      proc.exited.then(async () => { await Promise.race([read, Bun.sleep(10)]); reject(new Error(`chromium exited: ${stderr.split('\n')[0]}`)); });
       read.catch(reject);
     });
     return { wsUrl, close };

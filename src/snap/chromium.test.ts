@@ -60,3 +60,16 @@ test('a binary that never prints rejects on timeout', async () => {
   chmodSync(fake, 0o755);
   await expect(launchChromium(fake, 300)).rejects.toThrow(/did not start/);
 });
+
+test('launch timeout kills a process that ignores TERM', async () => {
+  const fake = join(home(), 'ignore.sh');
+  writeFileSync(fake, '#!/bin/sh\ntrap "" TERM\nsleep 2\n'); chmodSync(fake, 0o755);
+  const start = Date.now();
+  await expect(launchChromium(fake, 100)).rejects.toThrow(/did not start/);
+  expect(Date.now() - start).toBeLessThan(1000);
+});
+test('exit reports stderr without waiting for an inherited pipe', async () => {
+  const fake = join(home(), 'abort.sh');
+  writeFileSync(fake, '#!/bin/sh\necho "No usable sandbox" >&2\nsleep 1 &\nexit 134\n'); chmodSync(fake, 0o755);
+  await expect(launchChromium(fake, 100)).rejects.toThrow(/chromium exited: No usable sandbox/);
+});

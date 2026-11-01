@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync, rmdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Config } from '../config/types';
@@ -22,6 +22,21 @@ function atomic(path: string, data: string | Uint8Array) {
   try { writeFileSync(temp, data); renameSync(temp, path); }
   finally { rmSync(temp, { force: true }); }
 }
+async function frameLock(base: string): Promise<() => void> {
+  const lock = base + '.lock';
+  const deadline = Date.now() + 30000;
+  while (true) {
+    try {
+      mkdirSync(lock);
+      return () => rmdirSync(lock);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      // shortcut: a killed writer leaves a lock; remove it manually after confirming no writer is active.
+      if (Date.now() >= deadline) throw new Error(`snapshot locked: ${lock}`);
+      await Bun.sleep(25);
+    }
+  }
+}
 export async function snapTargets(cdp: Cdp, root: string, list: SnapTarget[], opts: { force?: boolean; concurrency?: number; onResult?: (r: SnapResult) => void } = {}): Promise<SnapResult[]> {
   const results: SnapResult[] = new Array(list.length);
   let next = 0;
@@ -32,8 +47,10 @@ export async function snapTargets(cdp: Cdp, root: string, list: SnapTarget[], op
       const dir = join(snapDir(root), t.flow);
       const base = join(dir, t.view);
       let result: SnapResult;
+      let unlock: (() => void) | undefined;
       mkdirSync(dir, { recursive: true });
       try {
+        unlock = await frameLock(base);
         if (!opts.force && existsSync(base + '.hash') && readFileSync(base + '.hash', 'utf8') === t.hash && existsSync(base + '.webp') && existsSync(base + '.thumb.webp')) {
           result = { flow: t.flow, view: t.view, status: 'skipped' };
         } else {
@@ -47,10 +64,13 @@ export async function snapTargets(cdp: Cdp, root: string, list: SnapTarget[], op
         }
       } catch (e) {
         const error = (e instanceof Error ? e.message : String(e)).split('\n')[0];
-        rmSync(base + '.hash', { force: true });
-        atomic(base + '.error', error);
+        if (unlock) {
+          rmSync(base + '.hash', { force: true });
+          atomic(base + '.error', error);
+        }
         result = { flow: t.flow, view: t.view, status: 'failed', error };
       }
+      finally { unlock?.(); }
       results[i] = result;
       opts.onResult?.(result);
     }
