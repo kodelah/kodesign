@@ -27,6 +27,7 @@ export function checkConfig(config: Config, dir: string): Problem[] {
   config.groups.forEach((g, gi) => g.flows.forEach((flow, fi) => {
     const fp = `groups[${gi}].flows[${fi}]`;
     for (const field of ['key', 'title', 'app'] as const) if (typeof flow[field] !== 'string') add(fp, `flow is missing '${field}'`);
+    if (typeof flow.key === 'string' && !/^[A-Za-z0-9_-]+$/.test(flow.key)) add(fp, 'flow key must contain only letters, digits, underscores or hyphens');
     if (flowKeys.has(flow.key)) add(fp, `duplicate flow key '${flow.key}'`);
     flowKeys.add(flow.key);
     if (typeof flow.app === 'string' && !exists(join(flow.app, 'index.html'))) add(fp, `missing ${flow.app}/index.html`);
@@ -37,6 +38,7 @@ export function checkConfig(config: Config, dir: string): Problem[] {
     flow.frames.forEach((f, i) => {
       const p = `${fp}.frames[${i}]`;
       for (const field of ['id', 'name', 'view'] as const) if (typeof f[field] !== 'string') add(p, `frame is missing '${field}'`);
+      if (typeof f.view === 'string' && !/^[A-Za-z0-9_-]+$/.test(f.view)) add(p, 'frame view must contain only letters, digits, underscores or hyphens');
       if (frameIds.has(f.id)) add(p, `duplicate frame id '${f.id}'`);
       frameIds.add(f.id);
       if (views.has(f.view)) add(p, `duplicate view '${f.view}' in flow '${flow.key}'`);

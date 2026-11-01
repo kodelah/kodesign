@@ -108,3 +108,12 @@ test('a flow without a key, title, or app is reported', () => {
   const messages = checkConfig(c, DIR).map(x => x.message).join(' ');
   for (const field of ['key', 'title', 'app']) expect(messages).toContain(field);
 });
+
+test('unsafe view and flow names are reported', () => {
+  for (const view of ['a b', 'a/b', '..', '']) {
+    const c = base(); c.groups[0].flows[0].frames[0].view = view;
+    expect(checkConfig(c, DIR).some(p => p.path.endsWith('frames[0]') && p.message.includes('view'))).toBe(true);
+  }
+  const c = base(); c.groups[0].flows[0].key = 'x/y';
+  expect(checkConfig(c, DIR).some(p => p.path === 'groups[0].flows[0]' && p.message.includes('key'))).toBe(true);
+});
