@@ -33,3 +33,10 @@ export async function loadStyle(url: string, ancestors = new Set<string>()): Pro
 }
 
 export const projectUrl = (path: string) => new URL('/project/' + path.split('/').map(encodeURIComponent).join('/'), location.origin).href;
+
+export function rebaseHtml(html: string, base: string): string {
+  const abs = (url: string) => /^(#|[a-z][a-z0-9+.-]*:)/i.test(url) ? url : new URL(url, base).href;
+  return html
+    .replace(/\b(src|href|poster)="([^"]*)"/g, (_m, attr, url) => `${attr}="${abs(url)}"`)
+    .replace(/\bstyle="([^"]*)"/g, (_m, style) => `style="${rebaseCss(style, base)}"`);
+}

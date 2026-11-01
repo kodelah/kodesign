@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Config } from '../config/types';
 import { parseTokens, type Token } from '../tokens/parse';
-import { loadStyle, projectUrl } from './system-style';
+import { loadStyle, projectUrl, rebaseHtml } from './system-style';
 
 type Resource = { text: string; error?: string };
 const empty: Resource = { text: '' };
@@ -58,7 +58,7 @@ export function System({ config, revision }: { config: Config; revision?: number
     const load = async () => {
       const [s, f] = await Promise.all([
         Promise.all(config.styles.map(async path => { try { return { text: await loadStyle(projectUrl(path)) }; } catch (e) { return { text: '', error: String(e) }; } })),
-        Promise.all(config.system.map(async ({ file }) => { try { const res = await fetch(projectUrl(file)); if (!res.ok) throw new Error(`Could not load ${file} (${res.status}). Check the file path.`); return { text: await res.text() }; } catch (e) { return { text: '', error: String(e) }; } })),
+        Promise.all(config.system.map(async ({ file }) => { try { const res = await fetch(projectUrl(file)); if (!res.ok) throw new Error(`Could not load ${file} (${res.status}). Check the file path.`); return { text: rebaseHtml(await res.text(), projectUrl(file)) }; } catch (e) { return { text: '', error: String(e) }; } })),
       ]);
       if (active) { setStyles(s); setFragments(f); }
     };

@@ -29,3 +29,16 @@ test('expands nested imports relative to each file, preserves conditions and sto
     expect(css.match(/\.main/g)).toHaveLength(1);
   } finally { globalThis.fetch = original; }
 });
+
+import { rebaseHtml } from './system-style';
+
+test('rebases fragment resources against the fragment file, keeping anchors and absolute urls', () => {
+  const html = `<img src="../assets/a.png" srcset="../assets/a.png 1x"><a href="#top">x</a><svg><use href="#i-home"/></svg><img src="https://cdn.test/b.png"><img src="data:image/png;base64,abc"><div style="background:url(../assets/c.png)"></div>`;
+  const out = rebaseHtml(html, 'https://example.test/project/system/button.html');
+  expect(out).toContain('src="https://example.test/project/assets/a.png"');
+  expect(out).toContain('href="#top"');
+  expect(out).toContain('href="#i-home"');
+  expect(out).toContain('src="https://cdn.test/b.png"');
+  expect(out).toContain('src="data:image/png;base64,abc"');
+  expect(out).toContain('url(https://example.test/project/assets/c.png)');
+});
