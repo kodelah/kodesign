@@ -236,6 +236,7 @@ try {
   await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 180, y: 300, deltaX: 100, deltaY: 60 });
   await wait(`document.querySelector('.world').style.transform !== ${JSON.stringify(beforePan)}`, 'wheel did not pan');
   assert(await evaluate('window.canvasMutations.every(r => r.world && r.attribute === "style")'), 'pan mutated frame nodes');
+  assert(await evaluate(`document.querySelector('.viewport').style.backgroundPosition === (() => { const m = document.querySelector('.world').style.transform.match(/translate\\(([-\\d.]+)px, ([-\\d.]+)px\\)/); return m[1] + 'px ' + m[2] + 'px'; })()`), 'dot grid did not move with the canvas');
   await evaluate('window.canvasObserver.disconnect()');
   await wait('[...document.querySelectorAll(".frame img")].every(i => i.complete && i.naturalWidth > 0)', 'large canvas images did not load');
   await screenshot('flow-200-phone');

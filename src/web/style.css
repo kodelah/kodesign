@@ -66,6 +66,7 @@ kbd{margin-left:auto;font-size:11px;color:var(--muted);border:1px solid var(--li
 .viewport{position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;background-color:var(--canvas);background-image:radial-gradient(var(--grid-dot) 1px,transparent 1px);background-size:20px 20px;cursor:grab}
 .viewport:active{cursor:grabbing}
 .world{position:absolute;transform-origin:0 0;will-change:transform}
+.world:not([style*="scale("]){visibility:hidden}
 .group{position:absolute;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 70%,transparent);border-radius:24px}
 .group-title{position:absolute;left:70px;top:62px;display:flex;align-items:center;gap:14px;font-weight:650;font-size:34px;color:var(--ink)}
 .group-title .tag{font-size:20px;padding:6px 8px;border-radius:8px;background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
