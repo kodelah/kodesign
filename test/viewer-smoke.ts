@@ -101,8 +101,11 @@ try {
   await wait(`[...document.querySelectorAll('.index-sheet .sub .row')].some(b => b.textContent.includes('Kopitiam · Loyalty'))`, 'group did not expand in the index sheet');
   await evaluate(`[...document.querySelectorAll('.index-sheet .sub .row')].find(b => b.textContent.includes('Kopitiam · Loyalty')).click()`);
   await wait(`!document.querySelector('.index-sheet') && document.querySelectorAll('.tile').length === 9`, 'picking a flow did not show its group');
+  const toggleX = `document.querySelector('[aria-label="Grid view"]').getBoundingClientRect().left`;
+  const gridToggle = await evaluate(toggleX);
   await clickButton('Canvas view');
   await wait('document.querySelector(".world").style.transform.includes("scale(")', 'canvas did not open');
+  assert.equal(await evaluate(toggleX), gridToggle, 'view toggle moved when the zoom button appeared');
   await Bun.sleep(300);
   assert(await evaluate(`document.querySelector('.where').textContent.includes('Customer App')`), 'switching to canvas reset the chosen group');
   await navigate('/flow?frame=K-02', 390, 844);

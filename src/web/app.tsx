@@ -74,8 +74,8 @@ export function App() {
       <div class="header-end">
         {!connected && <span class="connection">Reconnecting…</span>}
         {route === 'flow' && !narrow && <button class="search-button" onClick={() => filter.current?.focus()}><Icon name="search" size={14}/><span>Jump to a screen or flow</span><kbd>⌘K</kbd></button>}
-        {route === 'flow' && viewToggle}
         {route === 'flow' && view === 'canvas' && <button class="fit" onClick={() => canvas.current?.fit()} aria-label="Fit all frames"><Icon name="fit" size={14}/> <span ref={zoom}>100%</span></button>}
+        {route === 'flow' && viewToggle}
         {route === 'flow' && narrow && <button class="icon-button" aria-label="Jump to a screen or flow" onClick={() => setIndexOpen(true)}><Icon name="search" size={18}/></button>}
         <button class="icon-button" aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={narrow ? 18 : 15}/></button>
       </div>
