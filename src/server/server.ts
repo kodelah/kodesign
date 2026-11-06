@@ -80,7 +80,7 @@ export async function startDev(root: string, opts: DevOptions = {}): Promise<Dev
           const file = /^[\w-]+\/[\w-]+(?:\.thumb)?\.webp$/.test(rel) ? snapshotPath(root, rel) : undefined;
           return file ? new Response(Bun.file(file), { headers: { 'Cache-Control': 'no-cache' } }) : new Response('Not found', { status: 404 });
         }
-        if (['/', '/flow', '/system'].includes(path) || path.startsWith('/assets/')) {
+        if (['/', '/flow', '/system', '/notes'].includes(path) || path.startsWith('/assets/')) {
           const assets = await viewerAssets();
           const asset = assets.get(path.startsWith('/assets/') ? path : '/');
           if (asset) return new Response(asset, { headers: { 'Cache-Control': 'no-cache' } });

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Config, FrameDef } from './types';
+import { SYSTEM_CATEGORIES, type Config, type FrameDef } from './types';
 
 export interface Problem { path: string; message: string }
 
@@ -65,7 +65,10 @@ export function checkConfig(config: Config, dir: string): Problem[] {
     }
   });
 
-  config.system.forEach((s, i) => { if (!exists(s.file)) add(`system[${i}]`, `missing ${s.file}`); });
+  config.system.forEach((s, i) => {
+    if (!exists(s.file)) add(`system[${i}]`, `missing ${s.file}`);
+    if (s.category !== undefined && !SYSTEM_CATEGORIES.includes(s.category)) add(`system[${i}]`, `category must be one of ${SYSTEM_CATEGORIES.join(', ')}`);
+  });
   config.styles.forEach((s, i) => { if (!exists(s)) add(`styles[${i}]`, `missing ${s}`); });
   return problems;
 }

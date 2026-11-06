@@ -123,3 +123,9 @@ test('a frame id with a space is reported', () => {
   c.groups[0].flows[0].frames[0].id = 'K 01';
   expect(checkConfig(c, DIR).map(p => p.path)).toEqual(['groups[0].flows[0].frames[0]']);
 });
+
+test('unknown system category', () => {
+  const c = base();
+  c.system = [{ file: 'system/button.html', name: 'Button', category: 'widgets' as never }, { file: 'system/button.html', name: 'Button', category: 'patterns' }];
+  expect(checkConfig(c, DIR).map(p => p.message)).toEqual(['category must be one of components, patterns, states']);
+});

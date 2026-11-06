@@ -5,7 +5,7 @@ description: Use when creating or changing screens, components, tokens, or the f
 
 # kodesign
 
-This folder is a design project. You write screens as plain HTML and describe how they connect in one config file. A human reviews them on a canvas, leaves notes, and approves screens. You never place pixels: the canvas layout is computed.
+This folder is a design project. You write screens as plain HTML and describe how they connect in one config file. A human reviews them on a canvas and leaves notes. You never place pixels: the canvas layout is computed.
 
 ## Contents
 
@@ -108,7 +108,7 @@ The System page draws foundations from the `:root` block of `tokens.css` by pref
 | `--radius-*` | Rounded square |
 | anything else | Name and value |
 
-A component fragment in `system/` is body content only: no `html`, `head` or `body`. Show every state, each under a short `<p class="state">` label. Use the project's CSS classes, the same ones the screens use. List each fragment in `system[]` in the order the reviewer should read them.
+A component fragment in `system/` is body content only: no `html`, `head` or `body`. Show every state, each under a short `<p class="state">` label. Use the project's CSS classes, the same ones the screens use. List each fragment in `system[]` in the order the reviewer should read them. Give each entry a `category`: `components` (the default) for single parts such as buttons and fields, `patterns` for groups of parts such as a product sheet, `states` for state variants of whole screens. Tokens appear under Foundations without config.
 
 ## Review loop
 
@@ -122,7 +122,7 @@ A component fragment in `system/` is body content only: no `html`, `head` or `bo
 - [ ] 2 · Footer overlaps the home indicator
 ```
 
-Each heading is a frame id, its name, and its status: `draft`, `review`, or `approved`. Each note is a box, an id, an optional pin position, and the reviewer's text. Replies are indented two spaces.
+Each heading is a frame id, its name, and its status: `draft`, `review`, or `approved`. The viewer no longer has an Approve button, so new headings stay `draft`; keep any status already there. Each note is a box, an id, an optional pin position, and the reviewer's text. Replies are indented two spaces.
 
 At the start of every session:
 

@@ -43,4 +43,6 @@ Set `KODESIGN_CHROME` to a browser binary when none is found.
 
 ## Review loop
 
-Tap a screen to run it. Tap Comment, tap a spot, write a note. Tap Approve when it is right. Notes land in `review.md`. The agent implements each open note, ticks it, and replies under it. Replies appear on your screen without a reload. If an approved screen changes, it returns to review by itself.
+Tap a screen to run it. Tap Comment, tap a spot, write a note. Notes land in `review.md`. The agent implements each open note, ticks it, and replies under it. Replies appear on your screen without a reload. The Notes page lists every open note.
+
+Find a screen from the index (sidebar on desktop, the group button on a phone) or search by ID or name with ⌘K. Phones open in Grid view; the Canvas button switches to the zoomable canvas. The viewer is dark by default; the sun button switches to light and remembers it.
