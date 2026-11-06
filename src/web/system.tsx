@@ -102,6 +102,8 @@ export function System({ config, revision, narrow, onCrumb }: { config: Config; 
   const [category, setCategory] = useState<Category>(current?.category || 'components');
   const cats = CATEGORIES.filter(([id]) => items.some(i => i.category === id));
   useEffect(() => { onCrumb?.(current ? [CATEGORIES.find(([id]) => id === current.category)![1], current.name] : []); }, [current?.id]);
+  const content = useRef<HTMLElement>(null);
+  useEffect(() => { if (content.current) content.current.scrollTop = 0; }, [current?.id]);
   const errors = styles.map((s, i) => s.error && <p class="system-error" role="alert" key={i}>{s.error}</p>);
   if (narrow) return <div class="system-page narrow">{probe}
     <div class="chips" role="tablist" aria-label="System categories">{cats.map(([id, label]) => <button role="tab" aria-selected={category === id} class={`chip${category === id ? ' on' : ''}`} onClick={() => setCategory(id)}>{label}<i>{items.filter(i => i.category === id).length}</i></button>)}</div>
@@ -110,7 +112,7 @@ export function System({ config, revision, narrow, onCrumb }: { config: Config; 
   </div>;
   return <div class="system-page">{probe}
     <nav class="system-rail" aria-label="System sections">{cats.map(([id, label]) => <div key={id}><div class="jump-head"><span>{label}</span><span>{items.filter(i => i.category === id).length}</span></div>{items.filter(i => i.category === id).map(item => <a class={`row${item === current ? ' selected' : ''}`} aria-current={item === current ? 'page' : undefined} href={`#${item.id}`}><span class="row-title">{item.name}</span>{item.count !== undefined && <span class="counts">{item.count}</span>}</a>)}</div>)}</nav>
-    <main class="system-content">
+    <main class="system-content" ref={content}>
       {styles.length < config.styles.length && <p class="system-note">Loading project styles…</p>}{errors}
       {current ? <section class="system-card" id={current.id} key={current.id}><div class="system-kicker">{CATEGORIES.find(([id]) => id === current.category)![1]}</div><h1>{current.name}</h1>{current.file && <code class="system-file">{current.file}</code>}<div class={`system-body${current.file ? ' preview' : ''}`}>{current.render()}</div></section> : <p class="system-empty">No tokens or components yet. Add files to <code>system</code> in kodesign.config.js.</p>}
     </main>

@@ -28,15 +28,17 @@ export function App() {
   const [data, setData] = useState<ViewerData>(); const [review, setReview] = useState<Review>();
   const [error, setError] = useState(''); const [connected, setConnected] = useState(false);
   const [route, setRoute] = useState<Route>(routeOf(location.pathname));
-  const [theme, setTheme] = useState(stored('kodesign-theme') || 'dark');
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
   const narrow = useMedia('(max-width: 760px)');
-  const [view, setView] = useState(stored('kodesign-view') || (narrow ? 'grid' : 'canvas'));
+  const [chosenView, setChosenView] = useState(stored('kodesign-view'));
+  const view = chosenView || (narrow ? 'grid' : 'canvas');
+  const setView = (next: string) => { setChosenView(next); store('kodesign-view', next); };
   const [pick, setPick] = useState<{group?: string; entry?: string}>({group: stored('kodesign-group') || undefined});
   const [indexOpen, setIndexOpen] = useState(false);
   const [crumb, setCrumb] = useState<string[]>([]);
   const zoom = useRef<HTMLSpanElement>(null); const canvas = useRef<CanvasHandle>(null); const filter = useRef<HTMLInputElement>(null);
   const [systemRevision, setSystemRevision] = useState(0);
-  const [selection, setSelection] = useState<{id:string; notes:boolean}>();
+  const [selection, setSelection] = useState<{id:string; notes:boolean; from?:'prev'|'next'}>();
   useEffect(() => {
     let active = true; let sequence = 0;
     const refresh = async () => { const request = ++sequence; try { const [d,r] = await Promise.all([getViewer(),getReview()]); if (active && request === sequence) { setData(d); setReview(r); setError(''); } } catch (e) { if (active && request === sequence) setError(String(e)); } };
@@ -44,7 +46,7 @@ export function App() {
     const pop = () => setRoute(routeOf(location.pathname)); window.addEventListener('popstate', pop);
     return () => { active = false; stop(); window.removeEventListener('popstate', pop); };
   }, []);
-  useEffect(() => { document.documentElement.dataset.theme = theme; store('kodesign-theme', theme); }, [theme]);
+  const toggleTheme = () => { const next = theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = next; store('kodesign-theme', next); setTheme(next); };
   useEffect(() => { if (pick.group) store('kodesign-group', pick.group); }, [pick.group]);
   const sections = useMemo(() => data && review ? outline(data.config, review) : [], [data, review]);
   const linked = useRef(false);
@@ -52,7 +54,7 @@ export function App() {
   const section = sections.find(s => s.id === pick.group) || sections[0];
   const entry = section?.entries.find(e => e.key === pick.entry);
   const navigate = (next: Route) => { if (next !== route) { history.pushState({}, '', `/${next}`); setRoute(next); } };
-  const choose = (s: Section, e?: Entry) => { setPick({group:s.id, entry:e?.key}); setIndexOpen(false); if (view === 'canvas') e ? canvas.current?.focusKeys(e.keys) : canvas.current?.focusGroup(s.id); };
+  const choose = (s: Section, e?: Entry) => { setPick({group:s.id, entry:e?.key}); if (e) setIndexOpen(false); if (view === 'canvas') e ? canvas.current?.focusKeys(e.keys) : canvas.current?.focusGroup(s.id); };
   const openFrame = (id: string, notes = false) => { const m = locate(sections, id); if (m) setPick({group:m.section.id, entry:m.entry.key}); setIndexOpen(false); setSelection({id, notes}); };
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); navigate('flow'); if (narrow) setIndexOpen(true); else setTimeout(() => filter.current?.focus()); } else if (e.key === 'Escape' && indexOpen) setIndexOpen(false); };
@@ -61,11 +63,11 @@ export function App() {
   const located = selection ? locate(sections, selection.id) : undefined;
   const openNotes = sections.reduce((n, s) => n + s.notes, 0);
   const nav = ROUTES.map(([id, label, icon]) => <button class={route === id ? 'active' : ''} aria-current={route === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon name={icon} size={narrow ? 20 : 15}/><span>{label}</span>{id === 'notes' && openNotes > 0 && <span class="badge">{openNotes}</span>}</button>);
-  const viewToggle = <div class="seg" role="group" aria-label="Flow view"><button class={view === 'canvas' ? 'active' : ''} aria-pressed={view === 'canvas'} aria-label="Canvas view" onClick={() => { setView('canvas'); store('kodesign-view', 'canvas'); }}><Icon name="canvas" size={15}/></button><button class={view === 'grid' ? 'active' : ''} aria-pressed={view === 'grid'} aria-label="Grid view" onClick={() => { setView('grid'); store('kodesign-view', 'grid'); }}><Icon name="grid" size={15}/></button></div>;
+  const viewToggle = <div class="seg" role="group" aria-label="Flow view"><button class={view === 'canvas' ? 'active' : ''} aria-pressed={view === 'canvas'} aria-label="Canvas view" onClick={() => setView('canvas')}><Icon name="canvas" size={15}/></button><button class={view === 'grid' ? 'active' : ''} aria-pressed={view === 'grid'} aria-label="Grid view" onClick={() => setView('grid')}><Icon name="grid" size={15}/></button></div>;
   const flowCrumb = section && <><span class="tag">{section.tag}</span><span>{section.title}</span>{entry && <><Icon name="right" size={13}/><b>{entry.title}</b></>}</>;
   const jump = <Jump sections={sections} group={section?.id} entry={entry?.key} inputRef={filter} onPick={choose} onFrame={id => openFrame(id)} />;
   return <div class="app">
-    <header>
+    <header inert={indexOpen || undefined}>
       <strong class="project"><span class="logo" aria-hidden="true">{(data?.config.name || 'K').slice(0, 1).toUpperCase()}</span><span>{data?.config.name || 'Kodesign'}</span></strong>
       {!narrow && <nav class="seg desktop-nav" aria-label="Pages">{nav}</nav>}
       {!narrow && <div class="crumb">{route === 'flow' ? flowCrumb : route === 'system' ? crumb.map((c, i) => <>{i > 0 && <Icon name="right" size={13}/>}{i === crumb.length - 1 ? <b>{c}</b> : <span>{c}</span>}</>) : <b>Open notes</b>}</div>}
@@ -75,11 +77,11 @@ export function App() {
         {route === 'flow' && viewToggle}
         {route === 'flow' && view === 'canvas' && <button class="fit" onClick={() => canvas.current?.fit()} aria-label="Fit all frames"><Icon name="fit" size={14}/> <span ref={zoom}>100%</span></button>}
         {route === 'flow' && narrow && <button class="icon-button" aria-label="Jump to a screen or flow" onClick={() => setIndexOpen(true)}><Icon name="search" size={18}/></button>}
-        <button class="icon-button" aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={narrow ? 18 : 15}/></button>
+        <button class="icon-button" aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={narrow ? 18 : 15}/></button>
       </div>
     </header>
     {error && <div class="notice" role="alert">{error} <button onClick={() => { getViewer().then(setData).catch(e => setError(String(e))); getReview().then(setReview).catch(e => setError(String(e))); }}>Retry</button></div>}
-    {!data || !review ? <div class="empty">{error ? 'Could not load the project. Check that kodesign dev is running.' : 'Loading project…'}</div> : <div class="body">
+    {!data || !review ? <div class="empty">{error ? 'Could not load the project. Check that kodesign dev is running.' : 'Loading project…'}</div> : <div class="body" inert={indexOpen || undefined}>
       {route === 'flow' && !narrow && <aside class="sidebar" aria-label="Index">{jump}</aside>}
       <div class="main">
         {route === 'flow' && narrow && section && <div class="where-bar">
@@ -93,13 +95,13 @@ export function App() {
       </div>
     </div>}
     {indexOpen && <div class="index-backdrop" onClick={e => { if (e.target === e.currentTarget) setIndexOpen(false); }}><div class="index-sheet" role="dialog" aria-modal="true" aria-label="Jump to"><div class="handle" aria-hidden="true"/><div class="index-head"><h2>Jump to</h2><button class="icon-button" aria-label="Close index" onClick={() => setIndexOpen(false)}><Icon name="close" size={18}/></button></div><IndexFocus>{jump}</IndexFocus></div></div>}
-    {selection && data && review && <Sheet key={selection.id} data={data} review={review} id={selection.id} notesOnly={selection.notes} order={located?.entry.frames.map(f => f.id) || [selection.id]} context={located ? `${located.section.tag} · ${located.entry.title}` : ''} onSelect={id => setSelection({id, notes:false})} onClose={() => setSelection(undefined)} onReview={setReview}/>}
-    {narrow && <nav class="mobile-nav" aria-label="Pages">{nav}</nav>}
+    {selection && data && review && <Sheet key={selection.id} data={data} review={review} id={selection.id} notesOnly={selection.notes} focusNav={selection.from} order={located?.entry.frames.map(f => f.id) || [selection.id]} context={located ? `${located.section.tag} · ${located.entry.title}` : ''} onSelect={(id, from) => setSelection({id, notes:false, from})} onClose={() => setSelection(undefined)} onReview={setReview}/>}
+    {narrow && <nav class="mobile-nav" aria-label="Pages" inert={indexOpen || undefined}>{nav}</nav>}
   </div>;
 }
 
 function IndexFocus({ children }: { children: ComponentChildren }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { ref.current?.querySelector('input')?.focus(); }, []);
+  useEffect(() => { const previous = document.activeElement as HTMLElement | null; ref.current?.querySelector('input')?.focus(); return () => previous?.focus(); }, []);
   return <div ref={ref} class="index-body">{children}</div>;
 }

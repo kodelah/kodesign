@@ -8,7 +8,7 @@ export interface CanvasHandle { fit(): void; focusKeys(keys: string[]): void; fo
 interface Props { data: ViewerData; review: Review; onOpen(id: string, notesOnly?: boolean): void; onZoom(zoom: number): void; onGroup?(id: string): void; initialGroup?: string }
 const MINI_W = 132, MINI_H = 200;
 export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({data, review, onOpen, onZoom, onGroup, initialGroup}, ref) {
-  const mini = useRef<HTMLDivElement>(null); const lastGroup = useRef('');
+  const mini = useRef<HTMLDivElement>(null); const lastGroup = useRef(''); const initial = useRef(initialGroup); initial.current = initialGroup;
   const miniX = MINI_W / Math.max(1, data.layout.world.w), miniY = MINI_H / Math.max(1, data.layout.world.h);
   const viewport = useRef<HTMLDivElement>(null); const world = useRef<HTMLDivElement>(null);
   const camera = useRef<Camera>({x:0,y:0,scale:1}); const raf = useRef(0); const [tier, setTier] = useState(false);
@@ -21,7 +21,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({data, rev
   const focus = (id: string) => focusBox(data.layout.frames.filter(f => f.id === id));
   useImperativeHandle(ref, () => ({fit:fitAll, focusFrame:focus, focusKeys:keys => focusBox(data.layout.lanes.filter(l => keys.includes(l.key))), focusGroup:id => focusBox(data.layout.groups.filter(g => g.id === id), 20)}));
   const jumpMini = (e: MouseEvent) => { e.stopPropagation(); const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const b = bounds(); const c = camera.current; apply({...c, x:b.w/2-(e.clientX-r.left)/miniX*c.scale, y:b.h/2-(e.clientY-r.top)/miniY*c.scale}); };
-  useEffect(() => { const el = viewport.current!; const init = () => { if (!initialized.current && el.clientWidth && el.clientHeight) { initialized.current = true; const id = new URLSearchParams(location.search).get('frame'); if (id && data.layout.frames.some(f => f.id === id)) focus(id); else if (initialGroup && data.layout.groups.some(g => g.id === initialGroup)) focusBox(data.layout.groups.filter(g => g.id === initialGroup), 20); else fitAll(); } }; init(); const observer = new ResizeObserver(init); observer.observe(el); return () => observer.disconnect(); }, [data]);
+  useEffect(() => { const el = viewport.current!; const init = () => { if (!initialized.current && el.clientWidth && el.clientHeight) { initialized.current = true; const id = new URLSearchParams(location.search).get('frame'); if (id && data.layout.frames.some(f => f.id === id)) focus(id); else if (initial.current && data.layout.groups.some(g => g.id === initial.current)) focusBox(data.layout.groups.filter(g => g.id === initial.current), 20); else fitAll(); } }; init(); const observer = new ResizeObserver(init); observer.observe(el); return () => observer.disconnect(); }, [data]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.ctrlKey || e.metaKey || e.altKey || !viewport.current?.getClientRects().length || document.querySelector('[aria-modal="true"]')) return; if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName) || (e.target as HTMLElement)?.isContentEditable) return; if (e.code === 'Space') { space.current = true; e.preventDefault(); } if (e.key.toLowerCase() === 'f') fitAll(); if (e.key === '1') { const b = bounds(); apply(zoomAt(camera.current,{x:b.w/2,y:b.h/2},1)); } };
     const up = (e: KeyboardEvent) => { if (e.code === 'Space') space.current = false; }; const blur = () => { space.current = false; pointers.current.clear(); clearTimeout(timer.current); };
