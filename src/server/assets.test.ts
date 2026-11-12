@@ -11,4 +11,6 @@ test('the viewer builds without the repo tsconfig, as it does when installed fro
   const assets: Map<string, Blob> = await viewerAssets();
   expect(assets.has('/assets/main.js')).toBe(true);
   expect(await assets.get('/assets/main.js')!.text()).not.toContain('react/jsx');
+  expect(await assets.get('/')!.text()).toMatch(/src="\/assets\/main\.js\?v=\w+"/);
+  expect(await assets.get('/')!.text()).toMatch(/href="\/assets\/style\.css\?v=\w+"/);
 }, 30000);
