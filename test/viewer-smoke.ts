@@ -108,6 +108,13 @@ try {
   assert.equal(await evaluate(toggleX), gridToggle, 'view toggle moved when the zoom button appeared');
   await Bun.sleep(300);
   assert(await evaluate(`document.querySelector('.where').textContent.includes('Customer App')`), 'switching to canvas reset the chosen group');
+  await navigate('/flow?page=barista&view=grid', 390, 844);
+  await wait('document.querySelectorAll(".tile").length === 3 && document.querySelector(".where").textContent.includes("Barista App")', 'page and view params did not open the barista grid');
+  await navigate('/flow?screen=K-08&view=grid', 1440, 1000);
+  await wait(`(() => { const t = document.querySelector('[data-tile="K-08"]'); if (!t) return false; const r = t.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()`, 'screen param did not scroll its tile into view');
+  await navigate('/flow?page=barista&screen=B-02&view=free', 1440, 1000);
+  await wait('document.querySelector(".world")?.style.transform.includes("scale(") && !document.querySelector(".grid")', 'view=free did not open the canvas');
+  assert(await evaluate(`(() => { const r = document.querySelector('[data-frame="B-02"]').getBoundingClientRect(); return Math.abs((r.left + r.width/2) - (document.querySelector('.viewport').getBoundingClientRect().left + document.querySelector('.viewport').clientWidth/2)) < 2; })()`), 'screen param did not center its frame');
   await navigate('/flow?frame=K-02', 390, 844);
   await wait('document.querySelectorAll("[data-frame]").length === 12', 'phone frames missing');
   assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'phone chrome overflows');

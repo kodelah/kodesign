@@ -8,7 +8,7 @@ import { Grid } from './grid';
 import { Icon, type IconName } from './icons';
 import { Inbox } from './inbox';
 import { Jump } from './jump';
-import { locate, outline, type Entry, type Section } from './outline';
+import { link, locate, outline, type Entry, type Section } from './outline';
 import { Sheet } from './sheet';
 import { System } from './system';
 
@@ -30,10 +30,11 @@ export function App() {
   const [route, setRoute] = useState<Route>(routeOf(location.pathname));
   const [theme, setTheme] = useState(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
   const narrow = useMedia('(max-width: 760px)');
-  const [chosenView, setChosenView] = useState(stored('kodesign-view'));
+  const [url] = useState(() => link(location.search));
+  const [chosenView, setChosenView] = useState(url.view || stored('kodesign-view'));
   const view = chosenView || (narrow ? 'grid' : 'canvas');
   const setView = (next: string) => { setChosenView(next); store('kodesign-view', next); };
-  const [pick, setPick] = useState<{group?: string; entry?: string}>({group: stored('kodesign-group') || undefined});
+  const [pick, setPick] = useState<{group?: string; entry?: string; frame?: string}>({group: url.page || stored('kodesign-group') || undefined});
   const [indexOpen, setIndexOpen] = useState(false);
   const [crumb, setCrumb] = useState<string[]>([]);
   const zoom = useRef<HTMLSpanElement>(null); const canvas = useRef<CanvasHandle>(null); const filter = useRef<HTMLInputElement>(null);
@@ -50,7 +51,7 @@ export function App() {
   useEffect(() => { if (pick.group) store('kodesign-group', pick.group); }, [pick.group]);
   const sections = useMemo(() => data && review ? outline(data.config, review) : [], [data, review]);
   const linked = useRef(false);
-  useEffect(() => { if (linked.current || !sections.length) return; linked.current = true; const m = locate(sections, new URLSearchParams(location.search).get('frame') || ''); if (m) setPick({group:m.section.id, entry:m.entry.key}); }, [sections]);
+  useEffect(() => { if (linked.current || !sections.length) return; linked.current = true; const m = locate(sections, url.screen); if (m) setPick({group:m.section.id, entry:m.entry.key, frame:m.frame?.id}); }, [sections]);
   const section = sections.find(s => s.id === pick.group) || sections[0];
   const entry = section?.entries.find(e => e.key === pick.entry);
   const navigate = (next: Route) => { if (next !== route) { history.pushState({}, '', `/${next}`); setRoute(next); } };
@@ -89,7 +90,7 @@ export function App() {
           <div class="chips">{section.entries.map(e => <button class={`chip${e.key === entry?.key ? ' on' : ''}`} onClick={() => choose(section, e)}>{e.title}<i>{e.frames.length}</i></button>)}</div>
         </div>}
         <div class="stage" hidden={route !== 'flow' || view !== 'canvas'}><Canvas ref={canvas} data={data} review={review} initialGroup={section?.id} onGroup={id => setPick(p => p.group === id ? p : {group:id})} onZoom={value => { if (zoom.current) zoom.current.textContent = `${Math.round(value)}%`; }} onOpen={(id, notes = false) => openFrame(id, notes)}/></div>
-        {route === 'flow' && view === 'grid' && <Grid data={data} section={section} entry={entry?.key} onOpen={id => openFrame(id)} />}
+        {route === 'flow' && view === 'grid' && <Grid data={data} section={section} entry={entry?.key} frame={pick.frame} onOpen={id => openFrame(id)} />}
         {route === 'system' && <System config={data.config} revision={systemRevision} narrow={narrow} onCrumb={setCrumb}/>}
         {route === 'notes' && <Inbox data={data} review={review} sections={sections} onOpen={id => openFrame(id, true)} />}
       </div>

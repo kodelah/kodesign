@@ -12,12 +12,13 @@ export function TileImage({ data, tile }: { data: ViewerData; tile: Tile }) {
   </div>;
 }
 
-export function Grid({ data, section, entry, onOpen }: { data: ViewerData; section?: Section; entry?: string; onOpen(id: string): void }) {
+export function Grid({ data, section, entry, frame, onOpen }: { data: ViewerData; section?: Section; entry?: string; frame?: string; onOpen(id: string): void }) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    const tile = frame ? root.current?.querySelector<HTMLElement>(`[data-tile="${CSS.escape(frame)}"]`) : undefined;
     const target = entry ? root.current?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(entry)}"]`) : undefined;
-    if (target) target.scrollIntoView({ block: 'start' }); else root.current?.scrollTo({ top: 0 });
-  }, [section?.id, entry]);
+    if (tile) tile.scrollIntoView({ block: 'center' }); else if (target) target.scrollIntoView({ block: 'start' }); else root.current?.scrollTo({ top: 0 });
+  }, [section?.id, entry, frame]);
   if (!section) return <div class="grid" ref={root}><p class="canvas-empty">No frames yet. Add frames to kodesign.config.js, then run <code>kodesign check</code>.</p></div>;
   return <div class="grid" ref={root}>
     {section.entries.map(e => <section class="grid-entry" data-entry={e.key} key={e.key} aria-label={e.title}>

@@ -46,3 +46,8 @@ export function locate(sections: Section[], frameId: string): Match | undefined 
     if (frame) return { section, entry, frame };
   }
 }
+
+export function link(search: string) {
+  const q = new URLSearchParams(search); const view = q.get('view');
+  return { page: q.get('page') || '', screen: q.get('screen') || q.get('frame') || '', view: view === 'grid' ? 'grid' : view === 'canvas' || view === 'free' ? 'canvas' : '' };
+}

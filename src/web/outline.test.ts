@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { normalize } from '../config/types';
-import { locate, outline, search, tag } from './outline';
+import { link, locate, outline, search, tag } from './outline';
 
 const config = normalize({
   frame: { w: 390, h: 844 },
@@ -34,4 +34,12 @@ test('searches flows and screens by id or name', () => {
   expect(search(sections, '  ')).toEqual([]);
   expect(locate(sections, 'P6-26')?.entry.title).toBe('Editors and roles');
   expect(tag('p12')).toBe('P12');
+});
+
+test('link reads page, screen and view from the address', () => {
+  expect(link('?page=p6&screen=P6-16&view=grid')).toEqual({ page: 'p6', screen: 'P6-16', view: 'grid' });
+  expect(link('?frame=K-1&view=free')).toEqual({ page: '', screen: 'K-1', view: 'canvas' });
+  expect(link('?view=canvas').view).toBe('canvas');
+  expect(link('?view=zoom').view).toBe('');
+  expect(link('')).toEqual({ page: '', screen: '', view: '' });
 });
