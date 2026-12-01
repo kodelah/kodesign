@@ -52,6 +52,11 @@ export async function startDev(root: string, opts: DevOptions = {}): Promise<Dev
       if (!hostAllowed(url.hostname)) return fail('host not allowed', 403);
       try {
         if (path === '/favicon.ico') return new Response(null, { status: 204 });
+        if (path === '/manifest.webmanifest') return Response.json({
+          name: `${data.config.name} design`, short_name: data.config.name, start_url: '/', scope: '/', display: 'standalone',
+          background_color: '#101012', theme_color: '#101012',
+          icons: [192, 512].map(n => ({ src: `/assets/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any maskable' })),
+        }, { headers: { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-cache' } });
         if (path === '/ws') {
           if (!originAllowed(req.headers.get('origin'), url)) return fail('foreign origin', 403);
           if (server.upgrade(req, { data: undefined })) return;

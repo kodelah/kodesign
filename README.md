@@ -45,6 +45,8 @@ Set `KODESIGN_CHROME` to a browser binary when none is found.
 
 Tap a screen to run it. Tap Comment, tap a spot, write a note. Notes land in `review.md`. The agent implements each open note, ticks it, and replies under it. Replies appear on your screen without a reload. The Notes page lists every open note.
 
+On a phone, Add to Home Screen installs the viewer as an app; it opens full screen, without browser bars.
+
 Find a screen from the index (sidebar on desktop, the group button on a phone) or search by ID or name with ⌘K. Phones open in Grid view; the Canvas button switches to the zoomable canvas. The viewer is dark by default; the sun button switches to light and remembers it.
 
 A link can open the viewer at a place. Every parameter is optional:

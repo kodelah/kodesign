@@ -20,7 +20,8 @@ async function build(): Promise<Map<string, Blob>> {
   for (const output of result.outputs) files.set('/assets/' + basename(output.path), output);
   for (const name of ['style.css', 'system.css']) files.set('/assets/' + name, new Blob([readFileSync(resolve(web, name))], { type: 'text/css' }));
   const { readdirSync } = await import('node:fs');
-  for (const name of readdirSync(resolve(web, 'assets'))) if (name.endsWith('.woff2')) files.set('/assets/' + name, new Blob([readFileSync(resolve(web, 'assets', name))], { type: 'font/woff2' }));
+  const types: Record<string, string> = { woff2: 'font/woff2', png: 'image/png', svg: 'image/svg+xml' };
+  for (const name of readdirSync(resolve(web, 'assets'))) { const type = types[name.split('.').pop()!]; if (type) files.set('/assets/' + name, new Blob([readFileSync(resolve(web, 'assets', name))], { type })); }
   const version = Bun.hash((await Promise.all([...files.values()].map(f => f.text()))).join('')).toString(36);
   files.set('/', new Blob([readFileSync(resolve(web, 'index.html'), 'utf8').replace(/\/assets\/[\w.-]+\.(?:js|css)/g, `$&?v=${version}`)], { type: 'text/html' }));
   return files;

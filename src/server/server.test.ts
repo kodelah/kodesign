@@ -37,6 +37,9 @@ test('serves 12 frame config and assets while denying unsafe paths and foreign o
     expect((await fetch(server.url + '/ws', { headers: { origin: 'https://foreign.test' } })).status).toBe(403);
     expect((await fetch(server.url + '/api/review', { method: 'POST', body: '{}' })).status).toBe(400);
     expect((await fetch(server.url + '/favicon.ico')).status).toBe(204);
+    const manifest = await (await fetch(server.url + '/manifest.webmanifest')).json();
+    expect(manifest.display).toBe('standalone');
+    for (const icon of manifest.icons) expect((await fetch(server.url + icon.src)).headers.get('content-type')).toBe('image/png');
   } finally { await server.close(); rmSync(root, { recursive: true, force: true }); }
 });
 
