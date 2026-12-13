@@ -14,9 +14,9 @@ A Figma-style design viewer built for AI agents. Agents write screens as plain H
 Needs [Bun](https://bun.sh) 1.4 or later and an installed Chrome, Chromium, Brave, or Edge for snapshots.
 
 ```bash
-bunx kodesign init my-design
+bunx github:kodelah/kodesign init my-design
 cd my-design
-bunx kodesign dev
+bunx github:kodelah/kodesign dev
 ```
 
 ## Commands
